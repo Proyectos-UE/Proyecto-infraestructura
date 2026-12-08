@@ -1,4 +1,3 @@
-import sqlite3
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Path, Query
@@ -19,7 +18,7 @@ def list_movies(
     min_rating: Optional[float] = Query(None, ge=0, le=10, description="Nota media mínima"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=50),
-    conn: sqlite3.Connection = Depends(database.get_db),
+    conn=Depends(database.get_db),
 ):
     total, results = database.search_movies(conn, q, genre, min_rating, page, page_size)
     return {"total": total, "page": page, "page_size": page_size, "results": results}
@@ -27,7 +26,7 @@ def list_movies(
 
 @router.get("/movies/{movie_id}", response_model=Movie, summary="Detalle de una película",
             responses=errors(404, 422))
-def get_movie(movie_id: int = Path(..., ge=1), conn: sqlite3.Connection = Depends(database.get_db)):
+def get_movie(movie_id: int = Path(..., ge=1), conn=Depends(database.get_db)):
     movie = database.get_movie(conn, movie_id)
     if movie is None:
         raise not_found(f"La película {movie_id} no existe")
@@ -35,5 +34,5 @@ def get_movie(movie_id: int = Path(..., ge=1), conn: sqlite3.Connection = Depend
 
 
 @router.get("/genres", response_model=list[str], summary="Géneros disponibles en el catálogo")
-def list_genres(conn: sqlite3.Connection = Depends(database.get_db)):
+def list_genres(conn=Depends(database.get_db)):
     return database.list_genres(conn)

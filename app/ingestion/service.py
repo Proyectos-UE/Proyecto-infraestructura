@@ -7,7 +7,6 @@ Propiedades:
   * Los registros inválidos se rechazan con el motivo y no detienen la ingesta.
   * Cada ejecución queda auditada en la tabla ingestion_runs.
 """
-import sqlite3
 from typing import Any
 
 from app import database
@@ -32,7 +31,7 @@ def _safe_id(raw: Any) -> Any:
     return str(raw)[:MAX_REJECTED_ID_LENGTH]
 
 
-def run_ingestion(conn: sqlite3.Connection, client: Any, pages: int) -> dict[str, Any]:
+def run_ingestion(conn, client: Any, pages: int) -> dict[str, Any]:
     """Ejecuta la ingesta. Lanza ExternalAPIError si la API externa falla (tras registrar la ejecución)."""
     run_id = database.start_run(conn, getattr(client, "source", "desconocida"))
     stats = {"pages_fetched": 0, "received": 0, "inserted": 0, "updated": 0, "rejected": 0}

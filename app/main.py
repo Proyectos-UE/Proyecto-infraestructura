@@ -1,6 +1,5 @@
 """Punto de entrada de la API.   uvicorn app.main:app --reload"""
 import logging
-import sqlite3
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
@@ -83,10 +82,10 @@ async def unexpected_error_handler(request: Request, exc: Exception):
 
 
 @app.get("/health", tags=["Sistema"], summary="Estado del servicio", responses=errors(503))
-def health(conn: sqlite3.Connection = Depends(database.get_db)):
+def health(conn=Depends(database.get_db)):
     try:
         return {"status": "ok", "database": "ok", "movies": database.count_movies(conn)}
-    except sqlite3.Error:
+    except database.DATABASE_ERRORS:
         return _error(503, "database_unavailable", "La base de datos no responde")
 
 
