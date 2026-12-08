@@ -4,12 +4,14 @@ from backend.tmdb.api import get_movies, search_movies
 from backend.security import require_admin_key
 from backend.models import Movie
 from backend.db.database import get_connection
-from backend.db.favorites import get_favorites
 from fastapi import Form
 from fastapi.responses import RedirectResponse
 from pwdlib import PasswordHash
 from backend.db.users import register_user, authenticate_user
 from starlette.concurrency import run_in_threadpool
+from backend.db.favorites import (get_favorites, add_favorite, delete_favorite)
+from fastapi import Path
+from fastapi.responses import Response
 
 password_hasher = PasswordHash.recommended()
 
@@ -163,3 +165,56 @@ def favorites(request: Request):
             "user_id": user_id
         }
     ) 
+@rutas.post("/users/me/favorites/{movie_id}", tags=["Favorites"], status_code=201)
+def create_favorite(
+    request: Request,
+    movie_id: int = Path(gt=0)):
+    """
+    Añade una película a los favoritos del usuario.
+    """
+
+    user_id = request.session.get("user_id")
+
+    if user_id is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Please log in to access this feature."
+        )
+
+    result = add_favorite(user_id, movie_id)
+
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Movie not found"
+        )
+
+    if result is False:
+        raise HTTPException(
+            status_code=409,
+            detail="Movie already in favorites"
+        )
+
+    return {"message": "Movie added to favorites"}
+
+@rutas.delete("/users/me/favorites/{movie_id}", tags=["Favorites"], status_code=204)
+def remove_favorite(request: Request, movie_id: int = Path(gt=0)):
+    """
+    Elimina una película de los favoritos del usuario.
+    """
+
+    user_id = request.session.get("user_id")
+
+    if user_id is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Please log in to access this feature.")
+
+    deleted = delete_favorite(user_id, movie_id)
+
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="Favorite not found")
+
+    return Response(status_code=204)
