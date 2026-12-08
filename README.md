@@ -20,7 +20,7 @@ app/
   limits.py          dependencias que aplican los límites (429 + Retry-After)
   openapi_responses.py  errores documentados en OpenAPI por operación
   schemas.py         esquemas Pydantic (validación de entrada, contrato de salida)
-  database.py        acceso a datos (SQLite, SQL parametrizado)
+  database.py        acceso a datos (SQLite y PostgreSQL, SQL parametrizado)
   recommender.py     recomendador por contenido (TF-IDF + coseno)
   routers/           movies.py · users.py · admin.py
   ingestion/         client.py (API externa) · validation.py (reglas) · service.py (proceso) · __main__.py (CLI)
@@ -65,6 +65,7 @@ Variables de configuración (todas en `.env.example`):
 | `RATE_LIMIT_USER_CREATION` | 5 | altas de usuario por hora y por IP |
 | `RATE_LIMIT_INGEST` | 10 | ingestas por hora |
 | `DATABASE_PATH` | `data/movies.db` | fichero SQLite |
+| `DATABASE_URL` | — | URL de conexión PostgreSQL; si se configura, tiene prioridad sobre `DATABASE_PATH` |
 
 ## 3. Ejecución local (3 terminales)
 
@@ -289,7 +290,7 @@ reales con uvicorn (la API externa simulada y nuestra API) y hacen peticiones HT
 
 ```
 requests ──HTTP──> nuestra API ──HTTP──> API externa simulada
-                        └──> validación ──> SQLite
+                        └──> validación ──> SQLite / PostgreSQL
 ```
 
 Comprueban el flujo completo (petición → descarga HTTP → validación → base de datos → consulta por la API), la idempotencia,
@@ -320,7 +321,7 @@ y secretos de prueba, sin tocar tu base de datos real.
 
 ## 9. Decisiones y limitaciones
 
-- **SQLite** para que sea ejecutable sin instalar nada; la propuesta contempla PostgreSQL y el acceso a datos está aislado en `database.py` para migrar (próxima entrega, con contenedores).
+- **SQLite y PostgreSQL** como motores de base de datos. SQLite se utiliza por defecto para ejecutar el proyecto sin instalar un servidor; PostgreSQL se activa configurando `DATABASE_URL`. El acceso a datos está centralizado en `database.py` para mantener ambos motores compatibles.
 - El recomendador recalcula TF-IDF en cada petición: suficiente para cientos de películas; para miles habría que precalcular y cachear (riesgo ya identificado en la propuesta).
 - No se ingieren reparto ni director (la propuesta los menciona como opcionales): solo título, sinopsis, géneros, fecha y métricas.
 - El limitador de peticiones es en memoria y por IP directa (una sola instancia); sin caducidad/rotación de `api_key`. Ambas cosas se plantean para la fase de despliegue.
