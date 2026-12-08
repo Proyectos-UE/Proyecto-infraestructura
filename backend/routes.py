@@ -4,14 +4,12 @@ from backend.tmdb.api import get_movies, search_movies
 from backend.security import require_admin_key
 from backend.models import Movie
 from backend.db.database import get_connection
-from fastapi import Form
-from fastapi.responses import RedirectResponse
+from fastapi.responses import Response, HTMLResponse, RedirectResponse
 from pwdlib import PasswordHash
 from backend.db.users import register_user, authenticate_user
 from starlette.concurrency import run_in_threadpool
 from backend.db.favorites import (get_favorites, add_favorite, delete_favorite)
 from fastapi import Path
-from fastapi.responses import Response
 
 password_hasher = PasswordHash.recommended()
 
@@ -35,7 +33,7 @@ def admin_status():
         "service": "Movie Recommender"
     } 
 
-@rutas.get("/")
+@rutas.get("/", response_class=HTMLResponse)
 def home(request: Request):
     """
     Home con get movies y search movies
@@ -50,7 +48,7 @@ def home(request: Request):
         context={"movies": movies["results"]}
     )
 
-@rutas.get("/movies", tags=["Movies"], description="Consulta la API de TMDB y devuelve una lista de películas populares", response_model = list[Movie])
+@rutas.get("/movies", tags=["Movies"], description="Consulta la API de TMDB y devuelve una lista de películas populares", response_model=list[Movie])
 def movies():
     """
     Lista con todas las peliculas más busqueda
@@ -61,7 +59,7 @@ def movies():
 
     return movies["results"]
 
-@rutas.get("/movies/search", tags=["Movies"], description="Hace una búsqueda de películas en base al título proporcionado", response_model = list[Movie])
+@rutas.get("/movies/search", tags=["Movies"], description="Hace una búsqueda de películas en base al título proporcionado", response_class=HTMLResponse)
 def search(request: Request, title: str=Query(max_length = 50)):
     title = title.strip()
     result_search = search_movies(title)
@@ -78,7 +76,19 @@ def search(request: Request, title: str=Query(max_length = 50)):
         }
     )
 
-@rutas.api_route("/login", methods=["GET", "POST"])
+@rutas.get(
+    "/login",
+    tags=["Users"],
+    response_class=HTMLResponse
+)
+@rutas.post(
+    "/login",
+    tags=["Users"],
+    response_class=HTMLResponse,
+    responses={
+        303: {"description": "Successful login. Redirect to home."}
+    }
+)
 async def manage_users(request: Request):
     """
     Recibe los datos del formulario HTML y permite
@@ -142,7 +152,7 @@ async def manage_users(request: Request):
         }
     )  
 
-@rutas.get("/users/me/favorites", tags=["Favorites"])
+@rutas.get("/users/me/favorites", tags=["Favorites"], response_class=HTMLResponse)
 def favorites(request: Request):
 
     user_id = request.session.get("user_id")
