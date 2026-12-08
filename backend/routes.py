@@ -3,7 +3,15 @@ from fastapi.templating import Jinja2Templates
 from backend.tmdb.api import get_movies, search_movies
 from backend.security import require_admin_key
 from backend.models import Movie
+from backend.db.database import get_connection
 from flask import Flask, render_template, request
+from fastapi import Form
+from fastapi.responses import RedirectResponse
+from pwdlib import PasswordHash
+from backend.db.users import register_user, authenticate_user
+from starlette.concurrency import run_in_threadpool
+
+password_hasher = PasswordHash.recommended()
 
 rutas = APIRouter()
 
@@ -71,16 +79,53 @@ def search(request: Request, title: str=Query(max_length = 50)):
 @rutas.api_route("/login", methods=["GET", "POST"])
 async def manage_users(request: Request):
     """
-    Recibe los datos del formulario de HTML, confirma que el usuario ya existe en la BD
+    Recibe los datos del formulario HTML y permite
+    registrar o autenticar usuarios en PostgreSQL.
     """
+
     user_email = None
+    mensaje = None
+
     if request.method == "POST":
-        await request.form()
-        user_email = request.form.get("email")
-        print(user_email)
+
+        form = await request.form()
+
+        user_email = form.get("email", "").strip().lower()
+        user_password = form.get("password", "")
+        action = form.get("action")
+
+        if not user_email or not user_password:
+
+            mensaje = "Completa todos los campos"
+
+        elif action == "register":
+
+            if len(user_password) < 8:
+                mensaje = "La contraseña debe tener al menos 8 caracteres"
+
+            elif await run_in_threadpool(
+                register_user, user_email, user_password
+            ):
+                mensaje = "Usuario registrado correctamente"
+
+            else:
+                mensaje = "El usuario ya existe"
+
+        elif action == "login":
+
+            if await run_in_threadpool(
+                authenticate_user, user_email, user_password
+            ):
+                mensaje = "Sesión iniciada correctamente"
+
+            else:
+                mensaje = "Correo o contraseña incorrectos"
 
     return templates.TemplateResponse(
         request=request,
         name="login.html",
-        context={"email": user_email}
-    )    
+        context={
+            "email": user_email,
+            "mensaje": mensaje
+        }
+    )   
