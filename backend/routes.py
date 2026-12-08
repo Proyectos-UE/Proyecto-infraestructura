@@ -4,13 +4,12 @@ from backend.tmdb.api import get_movies, search_movies
 from backend.security import require_admin_key
 from backend.models import Movie
 from backend.db.database import get_connection
-from backend.db.favorites import get_favorites
-from flask import Flask, render_template, request
-from fastapi import Form
-from fastapi.responses import RedirectResponse
+from fastapi.responses import Response, HTMLResponse, RedirectResponse
 from pwdlib import PasswordHash
 from backend.db.users import register_user, authenticate_user
 from starlette.concurrency import run_in_threadpool
+from backend.db.favorites import (get_favorites, add_favorite, delete_favorite)
+from fastapi import Path
 
 password_hasher = PasswordHash.recommended()
 
@@ -34,7 +33,7 @@ def admin_status():
         "service": "Movie Recommender"
     } 
 
-@rutas.get("/")
+@rutas.get("/", response_class=HTMLResponse)
 def home(request: Request):
     """
     Home con get movies y search movies
@@ -49,7 +48,7 @@ def home(request: Request):
         context={"movies": movies["results"]}
     )
 
-@rutas.get("/movies", tags=["Movies"], description="Consulta la API de TMDB y devuelve una lista de películas populares", response_model = list[Movie])
+@rutas.get("/movies", tags=["Movies"], description="Consulta la API de TMDB y devuelve una lista de películas populares", response_model=list[Movie])
 def movies():
     """
     Lista con todas las peliculas más busqueda
@@ -60,7 +59,7 @@ def movies():
 
     return movies["results"]
 
-@rutas.get("/movies/search", tags=["Movies"], description="Hace una búsqueda de películas en base al título proporcionado", response_model = list[Movie])
+@rutas.get("/movies/search", tags=["Movies"], description="Hace una búsqueda de películas en base al título proporcionado", response_class=HTMLResponse)
 def search(request: Request, title: str=Query(max_length = 50)):
     title = title.strip()
     result_search = search_movies(title)
@@ -77,7 +76,19 @@ def search(request: Request, title: str=Query(max_length = 50)):
         }
     )
 
-@rutas.api_route("/login", methods=["GET", "POST"])
+@rutas.get(
+    "/login",
+    tags=["Users"],
+    response_class=HTMLResponse
+)
+@rutas.post(
+    "/login",
+    tags=["Users"],
+    response_class=HTMLResponse,
+    responses={
+        303: {"description": "Successful login. Redirect to home."}
+    }
+)
 async def manage_users(request: Request):
     """
     Recibe los datos del formulario HTML y permite
@@ -141,21 +152,79 @@ async def manage_users(request: Request):
         }
     )  
 
-@rutas.get("/favorites", tags=["Favorites"])
+@rutas.get("/users/me/favorites", tags=["Favorites"], response_class=HTMLResponse)
 def favorites(request: Request):
 
     user_id = request.session.get("user_id")
 
-    if user_id is None:
-        return RedirectResponse(
-            url="/login",
-            status_code=303
-        )
+    movies = []
+    mensaje = None
 
-    movies = get_favorites(user_id)
+    if user_id is None:
+        mensaje = "Please log in to access this feature."
+
+    else:
+        movies = get_favorites(user_id)
 
     return templates.TemplateResponse(
         request=request,
         name="favorites.html",
-        context={"movies": movies}
+        context={
+            "movies": movies,
+            "mensaje": mensaje,
+            "user_id": user_id
+        }
     ) 
+@rutas.post("/users/me/favorites/{movie_id}", tags=["Favorites"], status_code=201)
+def create_favorite(
+    request: Request,
+    movie_id: int = Path(gt=0)):
+    """
+    Añade una película a los favoritos del usuario.
+    """
+
+    user_id = request.session.get("user_id")
+
+    if user_id is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Please log in to access this feature."
+        )
+
+    result = add_favorite(user_id, movie_id)
+
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Movie not found"
+        )
+
+    if result is False:
+        raise HTTPException(
+            status_code=409,
+            detail="Movie already in favorites"
+        )
+
+    return {"message": "Movie added to favorites"}
+
+@rutas.delete("/users/me/favorites/{movie_id}", tags=["Favorites"], status_code=204)
+def remove_favorite(request: Request, movie_id: int = Path(gt=0)):
+    """
+    Elimina una película de los favoritos del usuario.
+    """
+
+    user_id = request.session.get("user_id")
+
+    if user_id is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Please log in to access this feature.")
+
+    deleted = delete_favorite(user_id, movie_id)
+
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="Favorite not found")
+
+    return Response(status_code=204)

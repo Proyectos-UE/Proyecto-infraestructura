@@ -20,7 +20,6 @@ def register_user(email, password):
 
             return cursor.fetchone() is not None
 
-
 def authenticate_user(email, password):
 
     with get_connection() as conn:
