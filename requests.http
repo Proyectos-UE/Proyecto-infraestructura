@@ -1,0 +1,76 @@
+### Peticiones de ejemplo para la extensión "REST Client" de VS Code (humao.rest-client)
+### Rellena @adminKey con tu ADMIN_API_KEY y @userKey/@userId con lo que devuelve POST /users.
+
+@baseUrl = http://127.0.0.1:8000
+@adminKey = PEGA_AQUI_TU_ADMIN_API_KEY
+@userId = 1
+@userKey = PEGA_AQUI_LA_API_KEY_DEL_USUARIO
+
+### 1. Estado del servicio
+GET {{baseUrl}}/health
+
+### 2. Ingesta desde la API externa (solo admin)
+POST {{baseUrl}}/admin/ingest
+Authorization: Bearer {{adminKey}}
+Content-Type: application/json
+
+{"pages": 3}
+
+### 3. Historial de ingestas (solo admin)
+GET {{baseUrl}}/admin/ingest/runs
+Authorization: Bearer {{adminKey}}
+
+### 4. Buscar películas (público)
+GET {{baseUrl}}/movies?q=faro&min_rating=5&page_size=5
+
+### 5. Géneros del catálogo (público)
+GET {{baseUrl}}/genres
+
+### 6. Detalle de una película (público)
+GET {{baseUrl}}/movies/101
+
+### 7. Crear usuario (devuelve la api_key una sola vez)
+POST {{baseUrl}}/users
+Content-Type: application/json
+
+{"username": "ana_cine"}
+
+### 8. Marcar favorita
+POST {{baseUrl}}/users/{{userId}}/favorites
+Authorization: Bearer {{userKey}}
+Content-Type: application/json
+
+{"movie_id": 101}
+
+### 9. Preferencias
+PUT {{baseUrl}}/users/{{userId}}/preferences
+Authorization: Bearer {{userKey}}
+Content-Type: application/json
+
+{"genres": ["Ciencia ficción", "Suspense"], "min_rating": 6.0}
+
+### 10. Recomendaciones
+GET {{baseUrl}}/users/{{userId}}/recommendations?limit=5
+Authorization: Bearer {{userKey}}
+
+### 11. Quitar favorita
+DELETE {{baseUrl}}/users/{{userId}}/favorites/101
+Authorization: Bearer {{userKey}}
+
+### --- CASOS DE ERROR ---
+
+### E1. Sin token -> 401
+GET {{baseUrl}}/users/{{userId}}/favorites
+
+### E2. Token de otro usuario / de usuario normal en /admin -> 403
+POST {{baseUrl}}/admin/ingest
+Authorization: Bearer {{userKey}}
+
+### E3. Datos inválidos -> 422
+POST {{baseUrl}}/users
+Content-Type: application/json
+
+{"username": "a"}
+
+### E4. Recurso inexistente -> 404
+GET {{baseUrl}}/movies/999999

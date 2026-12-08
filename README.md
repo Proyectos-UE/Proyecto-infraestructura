@@ -1,470 +1,328 @@
-# 🎬 Sistema de Recomendación de Películas
+# Movie Recommender API — Entrega 2
 
-Sistema web de recomendación de películas que genera sugerencias personalizadas a partir de las preferencias e interacciones de los usuarios.
+Proyecto de **Infraestructura y Computación en la Nube**: API de recomendación de películas basada en datos de TMDB.
+Integrantes: Andrea Belaunzaran, Iñigo Erce, Ashley Harris, Anastasia Lagüera.
+Esta entrega incorpora: API con recursos coherentes, documentación OpenAPI, validación, errores controlados,
+autenticación y autorización, gestión segura de secretos y un **proceso de ingesta** que consume una API externa
+(TMDB real o simulada), con **límite de peticiones** y pruebas de integración HTTP de extremo a extremo.
 
-El proyecto utiliza **FastAPI** como backend, **HTML y CSS** para la interfaz web y **The Movie Database (TMDB) API** para obtener información actualizada sobre películas.
+> **Versión corregida tras la revisión del profesor.** Los 5 puntos de la revisión y cómo se han resuelto están en la
+> sección [8](#8-correcciones-de-la-revisión-y-cambios). El fichero `.env` de entrega va incluido en el zip.
 
-Las preferencias e interacciones de los usuarios registrados se almacenarán en una base de datos y serán utilizadas por el sistema de recomendación para generar sugerencias personalizadas.
+## 1. Qué hay en el proyecto
 
-## 📌 Descripción
-
-El objetivo del proyecto es desarrollar una plataforma capaz de recomendar películas adaptándose a los gustos de cada usuario.
-
-La aplicación permitirá buscar películas y consultar su información utilizando los datos proporcionados por TMDB.
-
-Los usuarios registrados también podrán indicar sus preferencias mediante sus interacciones con las películas, principalmente:
-
-- ⭐ Añadir películas a una lista de películas que les han gustado.
-- 🔖 Añadir películas a una lista de películas que quieren ver en el futuro.
-
-Estas interacciones se almacenarán en la base de datos asociadas al usuario y podrán utilizarse como variables para generar recomendaciones personalizadas.
-
-La lista de películas que han gustado al usuario representa una señal directa de preferencia, mientras que la lista de películas pendientes de ver representa una señal de interés.
-
-## ✨ Funcionalidades
-
-### 🔎 Búsqueda de películas
-
-Los usuarios podrán buscar películas por título.
-
-La aplicación realizará la consulta a través de la API de TMDB y mostrará los resultados en la interfaz web.
-
-La búsqueda será una funcionalidad pública y no requerirá que el usuario haya iniciado sesión.
-
-### 🎬 Información de las películas
-
-Los usuarios podrán consultar información obtenida mediante TMDB, como:
-
-- Título
-- Póster
-- Sinopsis
-- Géneros
-- Fecha de estreno
-- Valoración
-- Popularidad
-- Reparto
-- Director
-
-### ⭐ Películas que me gustan
-
-Los usuarios autenticados podrán añadir películas a una lista personal de películas que les han gustado.
-
-Esta información se almacenará en la base de datos y podrá utilizarse como una señal de preferencia para el sistema de recomendación.
-
-### 🔖 Lista de películas para ver
-
-Los usuarios autenticados podrán guardar películas que quieran ver en el futuro.
-
-Esta información también se almacenará en la base de datos. Se considerará una señal de interés diferente de una película marcada explícitamente como favorita o que le haya gustado al usuario.
-
-### 🤖 Sistema de recomendación
-
-El sistema utilizará las preferencias e interacciones almacenadas para generar recomendaciones personalizadas.
-
-Entre las variables que podrán utilizarse se encuentran:
-
-- Películas que le han gustado al usuario.
-- Películas guardadas para ver posteriormente.
-- Géneros.
-- Actores.
-- Directores.
-- Palabras clave.
-- Valoración.
-- Popularidad.
-- Otras características obtenidas mediante TMDB.
-
-El sistema de recomendación utilizará técnicas de aprendizaje no supervisado. Durante el desarrollo se estudiarán y compararán diferentes alternativas para seleccionar la técnica más adecuada.
-
-Entre las técnicas consideradas se encuentran:
-
-- K-Means.
-- Clustering jerárquico.
-- DBSCAN.
-- Técnicas de reducción de dimensionalidad.
-
-## 🌐 API y aplicación web
-
-El backend de la aplicación está desarrollado utilizando **FastAPI**.
-
-FastAPI gestiona los endpoints de la aplicación y genera automáticamente documentación OpenAPI.
-
-La documentación interactiva puede consultarse durante la ejecución local en:
-
-`/docs`
-
-La aplicación diferencia entre recursos públicos y recursos que requieren autenticación.
-
-### Recursos públicos
-
-Los usuarios podrán acceder sin autenticación a funcionalidades como:
-
-- Página principal.
-- Búsqueda de películas.
-- Consulta de información cinematográfica.
-
-La información sobre las películas se obtiene mediante la API externa de TMDB.
-
-### Recursos protegidos
-
-Las operaciones asociadas a información personal del usuario requerirán autenticación.
-
-Entre ellas:
-
-- Añadir o eliminar películas de la lista de películas que le gustan.
-- Añadir o eliminar películas de la lista de películas para ver.
-- Consultar las preferencias almacenadas del usuario.
-- Obtener recomendaciones personalizadas cuando estas dependan de información asociada al usuario.
-
-La aplicación también dispone de recursos administrativos protegidos mediante credenciales específicas.
-
-## 🏗️ Arquitectura
-
-La arquitectura general del proyecto será:
-
-```text
-                    ┌─────────────────┐
-                    │     Usuario     │
-                    └────────┬────────┘
-                             │
-                             ▼
-                    ┌─────────────────┐
-                    │   HTML + CSS    │
-                    │  Interfaz web   │
-                    └────────┬────────┘
-                             │
-                             ▼
-                    ┌─────────────────┐
-                    │     FastAPI     │
-                    │     Backend     │
-                    └────────┬────────┘
-                             │
-              ┌──────────────┼──────────────┐
-              │              │              │
-              ▼              ▼              ▼
-        ┌──────────┐   ┌──────────┐   ┌──────────────┐
-        │ TMDB API │   │ Base de  │   │ Recomendador │
-        │          │   │  datos   │   │              │
-        └──────────┘   └──────────┘   └──────────────┘
-                             │              ▲
-                             │              │
-                             └──────────────┘
-                         Preferencias e
-                          interacciones
+```
+app/
+  main.py            API FastAPI, manejadores de errores, /health
+  config.py          configuración y secretos desde variables de entorno (fail-fast)
+  security.py        autenticación Bearer + autorización (admin / dueño del recurso)
+  ratelimit.py       limitador de peticiones en memoria (ventana deslizante)
+  limits.py          dependencias que aplican los límites (429 + Retry-After)
+  openapi_responses.py  errores documentados en OpenAPI por operación
+  schemas.py         esquemas Pydantic (validación de entrada, contrato de salida)
+  database.py        acceso a datos (SQLite, SQL parametrizado)
+  recommender.py     recomendador por contenido (TF-IDF + coseno)
+  routers/           movies.py · users.py · admin.py
+  ingestion/         client.py (API externa) · validation.py (reglas) · service.py (proceso) · __main__.py (CLI)
+mock_tmdb/           API EXTERNA SIMULADA (mismo contrato que TMDB v3), proceso independiente
+tests/               pruebas: correctos, inválidos, no autorizados, límites, integración HTTP, TMDB real (opcional)
+requests.http        peticiones de ejemplo (extensión REST Client de VS Code)
+.env                 configuración de ENTREGA lista para ejecutar (claves solo de entrega; no va a Git)
+.env.example         plantilla de configuración con todas las variables
 ```
 
-TMDB proporciona la información cinematográfica.
+## 2. Instalación (Python 3.10 o superior)
 
-La API propia de la aplicación gestiona las funcionalidades internas, incluyendo las interacciones de los usuarios y el acceso a los datos almacenados.
-
-La base de datos almacena las preferencias e interacciones de los usuarios.
-
-El sistema de recomendación utiliza esta información para generar predicciones y recomendaciones personalizadas.
-
-## 🔐 Seguridad
-
-Las credenciales y claves utilizadas por la aplicación se almacenan mediante variables de entorno y no se incluyen directamente en el código fuente.
-
-El archivo `.env` contiene las credenciales necesarias para ejecutar la aplicación, por ejemplo:
-
-```text
-TMDB_API_KEY=...
-TMDB_API_TOKEN=...
-ADMIN_API_KEY=...
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
 ```
 
-El archivo `.env` está incluido en `.gitignore` y no debe subirse al repositorio.
+**Configuración:** el zip ya incluye un fichero **`.env` listo para usar** (no hace falta copiar ni editar nada).
+Contiene la `ADMIN_API_KEY` de la entrega y apunta a la API externa simulada. Esas claves se generaron solo para esta
+entrega y para el simulador: **no hay ningún token real de TMDB** en el fichero.
 
-La aplicación diferencia entre endpoints públicos y protegidos.
+Para usarlo con claves propias (o si el `.env` no está), copia la plantilla y rellénala:
 
-Los endpoints públicos permiten realizar operaciones que no acceden a información privada, como buscar películas.
-
-Los recursos administrativos están protegidos mediante una API Key enviada mediante la cabecera `X-API-Key`. Si las credenciales no se proporcionan o son incorrectas, la API devuelve un código HTTP `401 Unauthorized`.
-
-Las operaciones asociadas a información personal del usuario, como sus películas favoritas o su lista de películas pendientes, requerirán autenticación del usuario cuando dichas funcionalidades sean implementadas.
-
-## ⚠️ Gestión de errores
-
-Las llamadas realizadas a servicios externos incluyen tratamiento controlado de errores.
-
-La aplicación contempla situaciones como:
-
-- Timeout en una petición externa.
-- Errores HTTP devueltos por TMDB.
-- Problemas de conexión.
-- Respuestas JSON no válidas.
-- Falta de credenciales para acceder a recursos protegidos.
-
-Cuando TMDB no está disponible, la aplicación devuelve un error controlado `503 Service Unavailable` en lugar de producir un error interno no gestionado.
-
-Los intentos de acceso a recursos protegidos sin las credenciales necesarias devuelven `401 Unauthorized`.
-
-## 📝 Validación
-
-FastAPI realiza la validación de los parámetros recibidos por los endpoints.
-
-Los parámetros obligatorios que no se proporcionan correctamente generan respuestas HTTP de tipo `4xx`, evitando procesar peticiones con datos inválidos.
-
-Se podrán añadir restricciones adicionales dependiendo de los datos requeridos por cada endpoint.
-
-## 📖 Documentación OpenAPI
-
-FastAPI genera automáticamente la especificación OpenAPI de la aplicación.
-
-Durante la ejecución local, la documentación interactiva puede consultarse mediante:
-
-`http://127.0.0.1:8000/docs`
-
-Desde esta interfaz es posible consultar los endpoints disponibles, sus parámetros y códigos de respuesta, así como probar las operaciones de la API.
-
-Los endpoints protegidos permiten comprobar desde esta documentación el comportamiento de la aplicación con y sin credenciales.
-
-## 🗄️ Diseño de la base de datos
-
-La aplicación utilizará una base de datos para almacenar la información de los usuarios y sus interacciones con las películas.
-
-El objetivo es que estas interacciones puedan utilizarse posteriormente como información de entrada para el sistema de recomendación.
-
-### 📊 Estructura general
-
-La base de datos estará formada inicialmente por cuatro tablas principales:
-
-- `usuarios`: almacena la información de cada usuario registrado.
-- `peliculas`: almacena las películas utilizadas por la aplicación.
-- `favoritos`: relaciona cada usuario con las películas que ha marcado como favoritas.
-- `watchlist`: relaciona cada usuario con las películas que quiere ver en el futuro.
-
-La relación entre las tablas sería:
-
-```text
-                         ┌──────────────────────┐
-                         │       USUARIOS       │
-                         ├──────────────────────┤
-                         │ 🔑 id_usuario (PK)   │
-                         │    nombre            │
-                         │    email             │
-                         │    password_hash     │
-                         └──────────┬───────────┘
-                                    │
-                         1          │          1
-                      ┌─────────────┴─────────────┐
-                      │                           │
-                      │ N                         │ N
-             ┌────────▼─────────┐       ┌────────▼─────────┐
-             │    FAVORITOS     │       │    WATCHLIST     │
-             ├──────────────────┤       ├──────────────────┤
-             │ 🔗 id_usuario FK │       │ 🔗 id_usuario FK │
-             │ 🔗 id_pelicula FK│       │ 🔗 id_pelicula FK│
-             │    fecha         │       │    fecha         │
-             └────────┬─────────┘       └────────┬─────────┘
-                      │ N                         │ N
-                      │                           │
-                      └─────────────┬─────────────┘
-                                    │
-                                    │ 1
-                         ┌──────────▼───────────┐
-                         │      PELICULAS       │
-                         ├──────────────────────┤
-                         │ 🔑 id_pelicula (PK)  │
-                         │    titulo            │
-                         │    genero            │
-                         │    director          │
-                         │    popularidad       │
-                         │    valoracion        │
-                         │    ...               │
-                         └──────────────────────┘
+```bash
+cp .env.example .env               # Windows: copy .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(32))"   # genera una ADMIN_API_KEY
 ```
 
-`PK` representa una **Primary Key (clave primaria)** y `FK` una **Foreign Key (clave foránea)**.
+> **La aplicación no arranca** si `ADMIN_API_KEY` falta, es corta o sigue siendo el valor de ejemplo.
+> No hay ningún secreto por defecto en el código, y `.env` está en `.gitignore`: se entrega en el zip, **no se sube a Git**.
 
----
+Variables de configuración (todas en `.env.example`):
 
-### 👤 Tabla `usuarios`
+| Variable | Defecto | Descripción |
+|---|---|---|
+| `ADMIN_API_KEY` | *(obligatoria)* | token del administrador, mínimo 16 caracteres |
+| `TMDB_BASE_URL` / `TMDB_API_TOKEN` | simulador local | API externa (simulada o TMDB real) |
+| `TMDB_TIMEOUT` / `TMDB_MAX_RETRIES` | 10 s / 3 | timeout y reintentos con la API externa |
+| `TMDB_MIN_INTERVAL` | 0.25 s | pausa mínima entre peticiones a la API externa |
+| `RATE_LIMIT_GENERAL` | 120 | peticiones por minuto y por IP (toda la API) |
+| `RATE_LIMIT_USER_CREATION` | 5 | altas de usuario por hora y por IP |
+| `RATE_LIMIT_INGEST` | 10 | ingestas por hora |
+| `DATABASE_PATH` | `data/movies.db` | fichero SQLite |
 
-Esta tabla identifica a cada usuario registrado en la aplicación.
+## 3. Ejecución local (3 terminales)
 
-| Campo | Descripción |
+**Terminal 1 — API externa simulada** (puerto 9000):
+
+```bash
+uvicorn mock_tmdb.server:app --port 9000
+```
+
+**Terminal 2 — nuestra API** (puerto 8000):
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Documentación interactiva (OpenAPI/Swagger): <http://127.0.0.1:8000/docs> · esquema: `/openapi.json`.
+En Swagger, pulsa **Authorize** e introduce el token Bearer para probar los endpoints protegidos.
+
+**Terminal 3 — ingesta** (ver sección 5), por ejemplo:
+
+```bash
+python -m app.ingestion --pages 3
+```
+
+## 4. API: recursos, endpoints y permisos
+
+| Método y ruta | Acceso | Descripción |
+|---|---|---|
+| `GET /health` | público | Estado del servicio y nº de películas |
+| `GET /movies` | público | Buscar: `q`, `genre`, `min_rating`, `page`, `page_size` |
+| `GET /movies/{movie_id}` | público | Detalle de película (404 si no existe) |
+| `GET /genres` | público | Géneros disponibles |
+| `POST /users` | público | Crea usuario; devuelve su `api_key` **una sola vez** |
+| `GET/PUT /users/{id}/preferences` | dueño | Géneros preferidos y nota mínima |
+| `GET/POST /users/{id}/favorites` | dueño | Listar / marcar favorita (`{"movie_id": 101}`) |
+| `DELETE /users/{id}/favorites/{movie_id}` | dueño | Quitar favorita (204) |
+| `GET /users/{id}/recommendations` | dueño | Recomendaciones (`limit` 1-50) |
+| `POST /admin/ingest` | admin | Ejecuta la ingesta (`{"pages": 1-5}`) |
+| `GET /admin/ingest/runs` | admin | Historial de ingestas |
+
+### Autenticación y autorización
+
+- Cabecera `Authorization: Bearer <token>`.
+- **Admin:** token = `ADMIN_API_KEY` (del `.env`). Solo puede usar `/admin/...`.
+- **Usuario:** token = `api_key` devuelta por `POST /users`. En la base de datos solo se guarda su **hash SHA-256**
+  (la clave en claro no se puede recuperar). Cada usuario solo accede a **sus** recursos `/users/{su_id}/...`.
+- Códigos: **401** sin token o token inválido (con `WWW-Authenticate: Bearer`) · **403** token válido pero sin permiso
+  (otro usuario, o un usuario normal en `/admin`).
+- La comparación de la clave de admin es de tiempo constante (`hmac.compare_digest`).
+
+### Errores controlados
+
+Todas las respuestas de error tienen el mismo formato:
+
+```json
+{"error": {"code": "validation_error", "message": "Los datos enviados no son válidos",
+           "details": [{"field": "body.username", "message": "...", "type": "string_pattern_mismatch"}]}}
+```
+
+| Código HTTP | `code` | Cuándo |
+|---|---|---|
+| 401 | `not_authenticated` | falta token o es inválido |
+| 403 | `forbidden` | sin permiso sobre el recurso |
+| 404 | `not_found` | película inexistente, favorita que no estaba, ruta inexistente |
+| 409 | `conflict` / `no_favorites` / `empty_catalog` | usuario o favorita duplicados; recomendar sin favoritas o con catálogo vacío |
+| 422 | `validation_error` | parámetros o cuerpo inválidos (también campos desconocidos) |
+| 429 | `rate_limit_exceeded` | se superó un límite de peticiones (cabecera `Retry-After` con los segundos de espera) |
+| 502 | `external_api_error` | falla la API externa durante la ingesta |
+| 503 | `ingestion_not_configured` | falta `TMDB_API_TOKEN` |
+| 500 | `internal_error` | error inesperado (el detalle va al log, nunca al cliente) |
+
+**OpenAPI coherente con la realidad:** cada operación documenta *solo* los errores que puede devolver
+(p. ej. `POST /users` → 201, 409, 422, 429, y **no** 401/403 porque es público; `POST /favorites` → 401, 403, 404, 409, 422;
+`POST /admin/ingest` → 401, 403, 422, 502, 503). Todas incluyen 429 por el límite general. Un test lo comprueba
+(`test_openapi_documenta_los_errores_de_cada_operacion`).
+
+### Límites de peticiones (anti-abuso)
+
+| Límite | Dónde | Por defecto | Por qué |
+|---|---|---|---|
+| General | toda la API, por IP | 120 / minuto | frenar ráfagas y bots |
+| Creación de usuarios | `POST /users` (público), por IP | 5 / hora | es el único endpoint que cualquiera puede llamar para crear datos; los intentos inválidos también cuentan |
+| Ingesta | `POST /admin/ingest` | 10 / hora | cada ingesta llama a la API externa; protege su cuota |
+| Ritmo hacia la API externa | cliente HTTP | 0,25 s entre peticiones | no saturar TMDB; además respeta `Retry-After` en 429 |
+
+Al superar un límite: `429` con `{"error": {"code": "rate_limit_exceeded", ...}}` y la cabecera `Retry-After`.
+Las peticiones sin autenticar a `/admin/ingest` se rechazan (401) **antes** de contar para el límite de ingesta, así que
+un anónimo no puede agotar el cupo del administrador. Poniendo una variable `RATE_LIMIT_*` a `0` se desactiva ese límite.
+Es un limitador en memoria (suficiente para una sola instancia; con varias réplicas habría que compartir el contador).
+
+## 5. Proceso de ingesta (reproducible)
+
+**Flujo:** API externa (TMDB) → cliente HTTP con timeout y reintentos → **validación por reglas** → upsert en la base de datos → informe + registro de auditoría.
+
+### Reproducir con la API simulada (sin cuenta, sin internet)
+
+1. Deja `.env` como en `.env.example` (`TMDB_BASE_URL=http://127.0.0.1:9000/3`, `TMDB_API_TOKEN=mock-token-local`).
+2. Arranca el simulador: `uvicorn mock_tmdb.server:app --port 9000`.
+3. Ejecuta la ingesta por **una** de estas dos vías:
+
+```bash
+# a) línea de comandos
+python -m app.ingestion --pages 3
+
+# b) endpoint de administración (con la API arrancada)
+curl -X POST http://127.0.0.1:8000/admin/ingest \
+     -H "Authorization: Bearer $ADMIN_API_KEY" -H "Content-Type: application/json" -d '{"pages": 3}'
+```
+
+Resultado esperado con el simulador (44 registros: 36 válidos y 8 rechazados a propósito, incluido un `"id": "abc"`):
+
+```
+Ingesta #1 (partial) desde http://127.0.0.1:9000/3
+  recibidas=44 nuevas=36 actualizadas=0 rechazadas=8
+  - rechazado id=9001: R3: title vacío o ausente
+  - rechazado id=abc: R2: id debe ser un entero positivo
+  - rechazado id=9002: R6: vote_average debe ser un número entre 0 y 10
+  - rechazado id=9003: R5: release_date no es una fecha real
+  - rechazado id=9004: R4: overview ausente o con menos de 20 caracteres
+  - rechazado id=None: R2: id debe ser un entero positivo
+  - rechazado id=9006: R9: genre_ids debe ser una lista de enteros
+  - rechazado id=124: R10: id duplicado en la misma ingesta
+```
+
+Si repites la ingesta, las 36 películas pasan a `actualizadas` y `nuevas=0` (**idempotente**).
+
+### Usar TMDB real
+
+Crea una cuenta en <https://www.themoviedb.org>, copia tu *API Read Access Token* y en `.env` pon
+`TMDB_BASE_URL=https://api.themoviedb.org/3` y `TMDB_API_TOKEN=<tu token>`. No hace falta arrancar el simulador.
+(Si lo haces, no incluyas ese `.env` con token real en el zip.)
+
+Hay una **prueba de contrato contra TMDB real** (`tests/test_real_tmdb.py`) que comprueba que el formato real de TMDB
+cumple lo que espera nuestra ingesta y que la ingesta completa funciona con datos reales. Es opcional (necesita red y un
+token propio), por eso se omite si no defines `TMDB_REAL_TOKEN`:
+
+```powershell
+$env:TMDB_REAL_TOKEN="<tu API Read Access Token>"; pytest -m real_tmdb -v      # PowerShell
+```
+```bash
+TMDB_REAL_TOKEN=<tu token> pytest -m real_tmdb -v                               # Bash
+```
+
+### Reglas de validación
+
+| Regla | Condición | Si no se cumple |
+|---|---|---|
+| R1 | el registro es un objeto JSON | rechazado |
+| R2 | `id` entero entre 1 y 2^63-1 (`"abc"`, `null`, listas, floats... se rechazan) | rechazado, **sin errores en la respuesta** (el `id` se devuelve como texto saneado) |
+| R3 | `title` no vacío, ≤ 300 caracteres | rechazado |
+| R4 | `overview` de al menos 20 caracteres (el recomendador se apoya en la sinopsis) | rechazado |
+| R5 | `release_date` vacía o fecha real `AAAA-MM-DD` | rechazado |
+| R6 | `vote_average` número entre 0 y 10 | rechazado |
+| R7 | `vote_count` entero entre 0 y 2^63-1 | rechazado |
+| R8 | `popularity` número finito ≥ 0 (sin NaN ni infinito) | rechazado |
+| R9 | `genre_ids` lista de enteros (ids desconocidos se descartan) | rechazado |
+| R10 | un `id` no puede repetirse en la misma ingesta | el duplicado se rechaza |
+
+Un registro rechazado **no detiene** la ingesta. Textos normalizados (espacios colapsados).
+
+### Garantías del proceso
+
+- **Idempotente** (upsert por `id`), **confirma por página** y, si la API externa cae a mitad, lo ya cargado se conserva.
+- **Reintentos** con espera exponencial ante fallos de red, 429 y 5xx (respeta `Retry-After`); **timeout** en cada petición.
+- 401/403 de la API externa no se reintentan y el mensaje nunca incluye el token.
+- Cada ejecución queda registrada en la tabla `ingestion_runs` (consultable en `GET /admin/ingest/runs`).
+- Límite de 1-5 páginas por ejecución (20 películas por página) y pausa mínima entre peticiones a la API externa.
+- **Un registro rechazado nunca rompe la respuesta:** el `id` de los rechazados se sanea (entero se conserva; cualquier otra cosa
+  pasa a texto corto), de modo que `POST /admin/ingest` devuelve 200 con el informe aunque la API externa envíe basura.
+
+## 6. Ejemplos de peticiones (flujo completo)
+
+> Con la API y el simulador arrancados y la ingesta hecha. En PowerShell usa `curl.exe` (no `curl`) o,
+> más cómodo, el fichero `requests.http` (extensión REST Client de VS Code) o Swagger en `/docs`.
+
+```bash
+# Público
+curl "http://127.0.0.1:8000/movies?genre=Terror&min_rating=6&page_size=3"
+curl http://127.0.0.1:8000/movies/101
+
+# Crear usuario -> guarda "id" y "api_key" de la respuesta
+curl -X POST http://127.0.0.1:8000/users -H "Content-Type: application/json" -d '{"username":"ana_cine"}'
+
+# Con el token del usuario (supón id=1)
+KEY=mk_...   # la api_key recibida
+curl -X POST http://127.0.0.1:8000/users/1/favorites -H "Authorization: Bearer $KEY" \
+     -H "Content-Type: application/json" -d '{"movie_id":101}'
+curl -X PUT http://127.0.0.1:8000/users/1/preferences -H "Authorization: Bearer $KEY" \
+     -H "Content-Type: application/json" -d '{"genres":["Ciencia ficción"],"min_rating":6}'
+curl "http://127.0.0.1:8000/users/1/recommendations?limit=5" -H "Authorization: Bearer $KEY"
+```
+
+Casos de error:
+
+```bash
+curl -i http://127.0.0.1:8000/users/1/favorites                                   # 401 sin token
+curl -i -X POST http://127.0.0.1:8000/admin/ingest -H "Authorization: Bearer $KEY" # 403 usuario normal en /admin
+curl -i -X POST http://127.0.0.1:8000/users -H "Content-Type: application/json" -d '{"username":"a"}'  # 422
+curl -i http://127.0.0.1:8000/movies/999999                                        # 404
+```
+
+## 7. Pruebas
+
+```bash
+pytest -v                 # toda la batería (las pruebas contra TMDB real se omiten sin TMDB_REAL_TOKEN)
+pytest tests/test_integration.py -v      # solo las de integración HTTP
+```
+
+| Fichero | Qué cubre |
 |---|---|
-| `id_usuario` | Identificador único del usuario |
-| `nombre` | Nombre del usuario |
-| `email` | Email utilizado para iniciar sesión |
-| `password_hash` | Hash de la contraseña |
+| `test_validation.py` | cada regla R1-R9 con casos válidos e inválidos (incluye `id` no numérico, infinitos, enteros enormes) |
+| `test_client.py` | reintentos, 429/Retry-After, 401 sin reintento, JSON inválido, el token no se filtra, ritmo mínimo entre peticiones |
+| `test_ingestion.py` | ingesta completa, rechazos, idempotencia, fallo a mitad, auditoría, **ids de todo tipo sin romper el informe** |
+| `test_recommender.py` | similitud, exclusión de favoritas, filtros de nota y género, límite |
+| `test_ratelimit.py` | lógica del limitador (límite, `Retry-After`, ventana, claves independientes) |
+| `test_api.py` | **correctos**, **inválidos** (422, 404, 409), **no autorizados** (401/403), OpenAPI por operación, **límites 429**, id `"abc"` sin 500 |
+| `test_integration.py` | **integración HTTP real** (ver abajo) |
+| `test_real_tmdb.py` | contrato e ingesta contra **TMDB real** (opcional, con `TMDB_REAL_TOKEN`) |
 
-La contraseña no se almacenará directamente. Se almacenará únicamente su hash como medida de seguridad.
+**Pruebas de integración (`test_integration.py`):** no usan clientes simulados ni `dependency_overrides`. Levantan dos servidores
+reales con uvicorn (la API externa simulada y nuestra API) y hacen peticiones HTTP reales:
 
----
-
-### 🎬 Tabla `peliculas`
-
-Contendrá la información necesaria de las películas utilizadas por la aplicación.
-
-| Campo | Descripción |
-|---|---|
-| `id_pelicula` | Identificador único de la película |
-| `titulo` | Título |
-| `genero` | Género o géneros |
-| `director` | Director |
-| `popularidad` | Popularidad |
-| `valoracion` | Valoración |
-| `...` | Otras variables necesarias para el recomendador |
-
-La información cinematográfica se obtendrá principalmente mediante la API de TMDB.
-
-El identificador proporcionado por TMDB puede utilizarse para identificar las películas y relacionarlas con las interacciones almacenadas en nuestra base de datos.
-
----
-
-### ❤️ Tabla `favoritos`
-
-Esta tabla permite registrar qué películas le han gustado a cada usuario.
-
-| id_usuario | id_pelicula | fecha |
-|---:|---:|---|
-| 1 | 101 | 2026-10-05 |
-| 1 | 103 | 2026-10-05 |
-| 2 | 101 | 2026-10-06 |
-
-Por ejemplo:
-
-```text
-Usuario 1 ─────❤️─────> Película 101
-          └────❤️─────> Película 103
-
-Usuario 2 ─────❤️─────> Película 101
+```
+requests ──HTTP──> nuestra API ──HTTP──> API externa simulada
+                        └──> validación ──> SQLite
 ```
 
-Esto representa una relación **muchos a muchos (N:M)**:
+Comprueban el flujo completo (petición → descarga HTTP → validación → base de datos → consulta por la API), la idempotencia,
+el flujo de un usuario (alta, favoritas, recomendaciones), y los fallos: credenciales rechazadas por la API externa (502),
+API externa caída (502) e ingesta sin token configurado (503). Los demás tests no usan red y trabajan con una base temporal
+y secretos de prueba, sin tocar tu base de datos real.
 
-- Un usuario puede tener muchas películas favoritas.
-- Una película puede ser favorita de muchos usuarios.
+## 8. Correcciones de la revisión y cambios
 
-La tabla `favoritos` actúa como tabla intermedia entre `usuarios` y `peliculas`.
+### Correcciones pedidas por el profesor
 
----
+| # | Corrección | Qué se ha hecho |
+|---|---|---|
+| 1 | Un `id` no numérico (`"abc"`) en un registro rechazado provocaba un **500** en `POST /admin/ingest` (`RejectedRecord.id` esperaba un entero) | El servicio **sanea el id** de todo registro rechazado (entero → se conserva; cualquier otra cosa → texto corto) y `RejectedRecord.id` admite `int` o `str`. Además se endurecieron R2/R7/R8 (enteros enormes e infinitos, que también habrían roto la base de datos o el JSON). El simulador incluye ahora un registro con `"id": "abc"`. Tests: `test_validation`, `test_ingestion` (9 tipos de id raros), `test_api` y `test_integration`. |
+| 2 | Faltaban pruebas de integración HTTP del proceso completo y con TMDB real | `tests/test_integration.py` (dos servidores uvicorn reales, sin dobles de prueba: HTTP → validación → BD → consulta) y `tests/test_real_tmdb.py` (contrato e ingesta contra TMDB real, opcional con `TMDB_REAL_TOKEN`). Ver sección 7. |
+| 3 | OpenAPI inconsistente: 401/403 en endpoints públicos y faltaban 404, 409, 502, 503 | Cada operación declara solo los errores que devuelve (`app/openapi_responses.py`); `POST /users` ya no documenta 401/403 y se añaden 404, 409, 502, 503, 429 donde corresponde. Un test recorre el `openapi.json` y lo verifica. |
+| 4 | Faltaba el `.env` con las claves para ejecutar la app | El zip incluye `.env` listo para ejecutar (clave de administrador generada solo para la entrega y token del simulador; ningún token real). Sigue en `.gitignore` para no subirlo a Git, y `.env.example` documenta todas las variables. |
+| 5 | Ampliar la seguridad con limitación de peticiones | Limitador por IP en toda la API, más estricto en `POST /users` (público) y en `POST /admin/ingest`, y ritmo mínimo hacia la API externa (sección 4). Respuesta `429` con `Retry-After`, configurable por variables de entorno. |
 
-### 🔖 Tabla `watchlist`
+### Cambios de la entrega anterior (se mantienen)
 
-Funcionará de manera similar a `favoritos`, pero almacenará las películas que el usuario está interesado en ver en el futuro.
+- Las películas dejan de estar *hardcodeadas*: ahora vienen de la API externa vía ingesta y se guardan en base de datos.
+- Se elimina el secreto por defecto en el código (`SECRET_API_KEY`): ahora es obligatorio definirlo en `.env`.
+- `requirements.txt` completo; `.gitignore` y `.env.example` añadidos; sin ficheros `.pyc` en la entrega.
+- Un único proyecto unificado: la API REST de la entrega anterior pasa a ser la base. Se retiran por ahora las páginas HTML con plantillas (la propuesta deja el frontend fuera del MVP); el foco es la API.
+- Se corrige la doble petición redundante de `search_movies` (la búsqueda es ahora un endpoint de nuestra API sobre el catálogo propio).
+- Autorización por recurso (cada usuario solo ve lo suyo), validación estricta, formato de error único y OpenAPI documentado.
 
-| id_usuario | id_pelicula | fecha |
-|---:|---:|---|
-| 1 | 105 | 2026-10-05 |
-| 1 | 108 | 2026-10-06 |
-| 2 | 103 | 2026-10-06 |
+## 9. Decisiones y limitaciones
 
-La `watchlist` representa **interés**, mientras que `favoritos` representa una señal más directa de que una película le gusta al usuario.
-
-Por este motivo, ambas variables podrán tener un tratamiento diferente dentro del sistema de recomendación.
-
----
-
-## 🔄 Flujo de los datos
-
-Cuando un usuario interactúa con una película, nuestra API será responsable de almacenar esa interacción en la base de datos.
-
-Por ejemplo:
-
-```text
-┌──────────────┐
-│   USUARIO    │
-└──────┬───────┘
-       │
-       │ Pulsa ❤️ en una película
-       ▼
-┌──────────────────┐
-│     FastAPI      │
-│   Nuestra API    │
-└────────┬─────────┘
-         │
-         │ Identifica al usuario
-         │ y la película
-         ▼
-┌──────────────────┐
-│     FAVORITOS    │
-├──────────────────┤
-│ id_usuario = 1   │
-│ id_pelicula = 101│
-└────────┬─────────┘
-         │
-         ▼
-┌──────────────────┐
-│  BASE DE DATOS   │
-└──────────────────┘
-```
-
-De esta forma, las interacciones quedan asociadas al usuario que las ha realizado.
-
----
-
-## 🤖 Uso de la base de datos para el recomendador
-
-La información almacenada podrá utilizarse posteriormente para construir las variables necesarias para el modelo de recomendación.
-
-```text
-              BASE DE DATOS
-                    │
-          ┌─────────┴─────────┐
-          ▼                   ▼
-     ❤️ Favoritos        🔖 Watchlist
-          │                   │
-          └─────────┬─────────┘
-                    ▼
-            Datos del usuario
-                    │
-                    ▼
-             Preprocesamiento
-                    │
-                    ▼
-          Modelo de recomendación
-                    │
-                    ▼
-        🎬 Películas recomendadas
-```
-
-Por ejemplo, a partir de los favoritos de un usuario se podrán analizar características como:
-
-```text
-Usuario 1
-   │
-   ├──❤️ Interstellar
-   ├──❤️ Inception
-   └──❤️ The Martian
-            │
-            ▼
-    Características comunes
-            │
-     ┌──────┼────────┐
-     ▼      ▼        ▼
-   Género Director Keywords ...
-            │
-            ▼
-      RECOMENDADOR
-            │
-            ▼
-   Nuevas películas similares
-```
-
-Esto permitirá que el modelo utilice el comportamiento real de cada usuario para generar recomendaciones más personalizadas.
-
-## 🔐 Acceso a los datos
-
-Los usuarios no accederán directamente a la base de datos.
-
-El flujo será:
-
-```text
-Usuario
-   │
-   │ Autenticación
-   ▼
-FastAPI
-   │
-   │ Conexión autorizada
-   ▼
-Base de datos
-```
-
-FastAPI será responsable de comprobar la identidad del usuario y determinar qué operaciones puede realizar.
-
-Por ejemplo, un usuario autenticado podrá consultar y modificar sus propios favoritos, pero no los favoritos de otro usuario.
-
-La aplicación utilizará sus propias credenciales para conectarse a la base de datos. Estas credenciales se almacenarán mediante variables de entorno y no directamente en el código fuente.
+- **SQLite** para que sea ejecutable sin instalar nada; la propuesta contempla PostgreSQL y el acceso a datos está aislado en `database.py` para migrar (próxima entrega, con contenedores).
+- El recomendador recalcula TF-IDF en cada petición: suficiente para cientos de películas; para miles habría que precalcular y cachear (riesgo ya identificado en la propuesta).
+- No se ingieren reparto ni director (la propuesta los menciona como opcionales): solo título, sinopsis, géneros, fecha y métricas.
+- El limitador de peticiones es en memoria y por IP directa (una sola instancia); sin caducidad/rotación de `api_key`. Ambas cosas se plantean para la fase de despliegue.
+- El simulador `mock_tmdb` usa un token fijo de demostración (`mock-token-local`); no es un secreto real. La `ADMIN_API_KEY` del `.env` incluido es solo de entrega: para cualquier otro uso, genera una nueva.
+- La prueba contra TMDB real es opcional (requiere token propio y red): no se ha ejecutado en la entrega, pero está lista para lanzarla con `pytest -m real_tmdb`.
