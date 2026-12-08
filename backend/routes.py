@@ -5,7 +5,6 @@ from backend.security import require_admin_key
 from backend.models import Movie
 from backend.db.database import get_connection
 from backend.db.favorites import get_favorites
-from flask import Flask, render_template, request
 from fastapi import Form
 from fastapi.responses import RedirectResponse
 from pwdlib import PasswordHash
@@ -141,21 +140,26 @@ async def manage_users(request: Request):
         }
     )  
 
-@rutas.get("/favorites", tags=["Favorites"])
+@rutas.get("/users/me/favorites", tags=["Favorites"])
 def favorites(request: Request):
 
     user_id = request.session.get("user_id")
 
-    if user_id is None:
-        return RedirectResponse(
-            url="/login",
-            status_code=303
-        )
+    movies = []
+    mensaje = None
 
-    movies = get_favorites(user_id)
+    if user_id is None:
+        mensaje = "Please log in to access this feature."
+
+    else:
+        movies = get_favorites(user_id)
 
     return templates.TemplateResponse(
         request=request,
         name="favorites.html",
-        context={"movies": movies}
+        context={
+            "movies": movies,
+            "mensaje": mensaje,
+            "user_id": user_id
+        }
     ) 

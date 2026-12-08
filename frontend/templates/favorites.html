@@ -1,23 +1,385 @@
-<h1>Favorite Movies</h1>
+<!DOCTYPE html>
+<html lang="en">
 
-{% for movie in movies %}
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <div>
-        <h2>{{ movie.title }}</h2>
+    <title>Favorites | Movie Recommender</title>
 
-        {% if movie.poster_path %}
-            <img
-                src="https://image.tmdb.org/t/p/w300{{ movie.poster_path }}"
-                alt="{{ movie.title }}"
-            >
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #0f1115;
+            color: white;
+        }
+
+        header {
+            position: relative;
+            z-index: 2;
+            padding: 40px 60px;
+            background: linear-gradient(135deg, #171a21, #242938);
+            text-align: center;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 42px;
+        }
+
+        header p {
+            margin-top: 10px;
+            color: #aeb4c0;
+            font-size: 17px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 40px auto;
+            padding: 0 30px;
+        }
+
+        .count {
+            margin: 0 0 20px;
+            color: #9da3ae;
+            font-size: 15px;
+        }
+
+        .library-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 24px;
+        }
+        .library-toolbar h2 { margin: 0; font-size: 24px; }
+        .library-toolbar .count { margin: 7px 0 0; }
+        .back-button, .primary-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 11px 18px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 14px;
+            transition: background .2s, transform .2s;
+        }
+        .back-button { color: #e4e9f4; background: #191c24; border: 1px solid #363d4d; }
+        .back-button:hover { background: #292f40; }
+        .primary-button { background: #6696ff; color: #111; }
+        .primary-button:hover { background: #8eafff; transform: translateY(-2px); }
+        .back-button:focus-visible, .primary-button:focus-visible {
+            outline: 2px solid #8eafff; outline-offset: 3px;
+        }
+        .table-panel {
+            background: #191c24;
+            border: 1px solid #363d4d;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 8px 20px rgba(0,0,0,.25);
+        }
+        .table-scroll { overflow-x: auto; }
+        .favorites-table { width: 100%; border-collapse: collapse; min-width: 700px; }
+        .favorites-table th {
+            padding: 16px 20px;
+            text-align: left;
+            background: #242938;
+            color: #aeb4c0;
+            font-size: 12px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        .favorites-table td { padding: 18px 20px; border-top: 1px solid #303543; vertical-align: middle; }
+        .favorites-table tbody tr { transition: background .2s; }
+        .favorites-table tbody tr:hover { background: #242938; }
+        .poster, .no-poster {
+            width: 76px;
+            height: 114px;
+            border-radius: 8px;
+            display: block;
+            object-fit: cover;
+        }
+        .no-poster { display: grid; place-items: center; text-align: center; background: #292d38; color: #aeb4c0; font-size: 11px; }
+        .movie-title { font-size: 17px; font-weight: bold; overflow-wrap: anywhere; min-width: 125px; }
+        .release-date { color: #b8bec9; font-size: 14px; white-space: nowrap; }
+        .rating { color: #ffd166; font-weight: bold; white-space: nowrap; }
+        .overview { color: #9da3ae; font-size: 14px; line-height: 1.5; min-width: 200px; max-width: 540px; overflow-wrap: anywhere; }
+        .empty-state {
+            text-align: center;
+            padding: 54px 24px;
+            background: #191c24;
+            border: 1px solid #363d4d;
+            border-radius: 14px;
+            box-shadow: 0 8px 20px rgba(0,0,0,.25);
+        }
+        .state-icon {
+            display: grid;
+            place-items: center;
+            margin: 0 auto 18px;
+            width: 64px;
+            height: 64px;
+            border-radius: 18px;
+            background: #392630;
+            color: #ff8296;
+        }
+        .state-icon svg { width: 30px; height: 30px; }
+        .state-icon.lock { background: #253149; color: #8eafff; }
+        .empty-state h2 { margin: 0 0 10px; font-size: 23px; }
+        .empty-state p { margin: 0 0 24px; color: #aeb4c0; line-height: 1.5; }
+        @media (max-width: 600px) {
+            header { padding: 30px 20px; }
+            header h1 { font-size: 30px; }
+            .container { padding: 0 15px; margin: 25px auto; }
+            .library-toolbar h2 { font-size: 20px; }
+            .favorites-table td, .favorites-table th { padding: 12px; }
+            .poster, .no-poster { width: 60px; height: 90px; }
+            .empty-state { padding: 36px 16px; }
+        }
+
+        /* Navigation menu */
+        .navigation-menu {
+            position: absolute;
+            top: 20px;
+            right: 24px;
+            z-index: 10;
+            text-align: left;
+        }
+
+        .navigation-menu summary {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 46px;
+            height: 46px;
+            background: #191c24;
+            border: 1px solid #454b59;
+            border-radius: 12px;
+            cursor: pointer;
+            list-style: none;
+            transition: background .2s, border-color .2s;
+        }
+        .navigation-menu summary::-webkit-details-marker { display: none; }
+        .navigation-menu summary::marker { content: ""; }
+        .navigation-menu summary:hover,
+        .navigation-menu[open] summary {
+            background: #30394c;
+            border-color: #6696ff;
+        }
+        .navigation-menu summary:focus-visible,
+        .navigation-menu a:focus-visible {
+            outline: 2px solid #8eafff;
+            outline-offset: 3px;
+        }
+        .hamburger {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            width: 22px;
+        }
+        .hamburger span {
+            display: block;
+            width: 22px;
+            height: 2px;
+            border-radius: 2px;
+            background: white;
+            transition: transform .25s, opacity .2s;
+        }
+        .navigation-menu[open] .hamburger span:nth-child(1) {
+            transform: translateY(7px) rotate(45deg);
+        }
+        .navigation-menu[open] .hamburger span:nth-child(2) { opacity: 0; }
+        .navigation-menu[open] .hamburger span:nth-child(3) {
+            transform: translateY(-7px) rotate(-45deg);
+        }
+        .menu-panel {
+            position: absolute;
+            top: calc(100% + 10px);
+            right: 0;
+            width: 270px;
+            max-width: calc(100vw - 32px);
+            padding: 12px;
+            background: #191c24;
+            border: 1px solid #363d4d;
+            border-radius: 14px;
+            box-shadow: 0 15px 40px rgba(0,0,0,.5);
+        }
+        .navigation-menu[open] .menu-panel {
+            animation: menu-open .22s ease-out both;
+        }
+        @keyframes menu-open {
+            from { opacity: 0; transform: translateY(-7px) scale(.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .menu-panel .menu-heading {
+            display: block;
+            padding: 5px 10px 9px;
+            color: #aeb4c0;
+            font-size: 11px;
+            font-weight: bold;
+            letter-spacing: 1.4px;
+        }
+        .menu-panel a {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            padding: 10px;
+            border-radius: 9px;
+            color: white;
+            text-decoration: none;
+            transition: background .2s, transform .2s;
+        }
+        .menu-panel a:hover { background: #292f40; transform: translateX(2px); }
+        .menu-icon {
+            width: 38px;
+            height: 38px;
+            flex: 0 0 38px;
+            display: grid;
+            place-items: center;
+            background: #253149;
+            color: #8eafff;
+            border-radius: 9px;
+        }
+        .menu-icon.favorite { background: #392630; color: #ff8296; }
+        .menu-icon svg { width: 20px; height: 20px; }
+        .menu-copy { flex: 1; min-width: 0; }
+        .menu-copy strong { display: block; font-size: 14px; }
+        .menu-copy small { display: block; color: #aeb4c0; font-size: 12px; margin-top: 4px; }
+        .menu-arrow { color: #aeb4c0; font-size: 20px; }
+        .menu-divider { border: 0; border-top: 1px solid #363d4d; margin: 8px 0; }
+        @media (max-width: 600px) {
+            header { padding-top: 76px !important; }
+            .navigation-menu { top: 15px; right: 16px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .navigation-menu *, .navigation-menu[open] .menu-panel {
+                animation: none; transition: none;
+            }
+        }
+
+        .menu-panel a[aria-current="page"] { background: #292f40; }
+        .menu-panel a[aria-current="page"] .menu-arrow { color: #ff8296; }
+        @media (prefers-reduced-motion: reduce) {
+            .back-button, .primary-button, .favorites-table tbody tr { transition: none; }
+        }
+    </style>
+</head>
+
+
+<body>
+
+    <header>
+        <details class="navigation-menu">
+            <summary aria-label="Navigation menu">
+                <span class="hamburger" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                </span>
+            </summary>
+            <nav class="menu-panel" aria-label="Main navigation">
+                <span class="menu-heading">MY LIBRARY</span>
+                <a href="/users/me/watchlist">
+                    <span class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg></span>
+                    <span class="menu-copy">
+                        <strong>Watchlist</strong>
+                        <small>Movies to watch later</small>
+                    </span>
+                    <span class="menu-arrow" aria-hidden="true">›</span>
+                </a>
+                <a href="/users/me/favorites" aria-current="page">
+                    <span class="menu-icon favorite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 8.6c0 4.1-8.8 9.5-8.8 9.5S3.2 12.7 3.2 8.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.8 1.9z"/></svg></span>
+                    <span class="menu-copy">
+                        <strong>Favorites</strong>
+                        <small>Your favorite movies</small>
+                    </span>
+                    <span class="menu-arrow" aria-hidden="true">›</span>
+                </a>
+                <hr class="menu-divider">
+                <a href="/login">
+                    <span class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M4 12h11m-4-4 4 4-4 4"/></svg></span>
+                    <span class="menu-copy">
+                        <strong>Log in</strong>
+                        <small>Access your account</small>
+                    </span>
+                    <span class="menu-arrow" aria-hidden="true">›</span>
+                </a>
+            </nav>
+        </details>
+
+        <h1>My Favorites</h1>
+
+        <p>Movie Recommender · Your favorite movies in one place</p>
+
+    </header>
+    <main class="container">
+        <div class="library-toolbar">
+            <div>
+                <h2>Your collection</h2>
+                {% if not mensaje and movies %}
+                    <p class="count">{{ movies|length }} favorite {{ 'movie' if movies|length == 1 else 'movies' }}</p>
+                {% endif %}
+            </div>
+            <a href="/" class="back-button">&#8592; Back to Home</a>
+        </div>
+
+        {% if mensaje %}
+            <section class="empty-state">
+                <div class="state-icon lock" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>
+                </div>
+                <h2>Log in required</h2>
+                <p>{{ mensaje }}</p>
+                <a href="/login" class="primary-button">Log in</a>
+            </section>
+        {% elif movies %}
+            <div class="table-panel">
+                <div class="table-scroll" tabindex="0" role="region" aria-label="Favorite movies table">
+                    <table class="favorites-table" aria-label="Favorite movies">
+                        <thead>
+                            <tr>
+                                <th scope="col">Poster</th>
+                                <th scope="col">Title</th>
+                                <th scope="col">Release date</th>
+                                <th scope="col">Rating</th>
+                                <th scope="col">Overview</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for movie in movies %}
+                                <tr>
+                                    <td>
+                                        {% if movie.poster_path %}
+                                            <img class="poster" src="https://image.tmdb.org/t/p/w200{{ movie.poster_path }}" alt="{{ movie.title }}" loading="lazy">
+                                        {% else %}
+                                            <div class="no-poster">No poster available</div>
+                                        {% endif %}
+                                    </td>
+                                    <td class="movie-title">{{ movie.title }}</td>
+                                    <td class="release-date">{{ movie.release_date or 'N/A' }}</td>
+                                    <td class="rating">{% if movie.vote_average is defined and movie.vote_average is not none %}&#9733; {{ "%.1f"|format(movie.vote_average) }}{% else %}N/A{% endif %}</td>
+                                    <td class="overview">{{ movie.overview or 'No description available.' }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% else %}
+            <section class="empty-state">
+                <div class="state-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 8.6c0 4.1-8.8 9.5-8.8 9.5S3.2 12.7 3.2 8.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.8 1.9z"/></svg>
+                </div>
+                <h2>No favorites yet</h2>
+                <p>You haven't added any movies to your favorites yet.</p>
+                <a href="/" class="primary-button">Explore movies</a>
+            </section>
         {% endif %}
-
-        <p>{{ movie.overview }}</p>
-        <p>Rating: {{ movie.vote_average }}</p>
-    </div>
-
-{% else %}
-
-    <p>Empty</p>
-
-{% endfor %}
+    </main>
+</body>
+</html>
