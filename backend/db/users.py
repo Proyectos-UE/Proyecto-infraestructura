@@ -27,7 +27,7 @@ def authenticate_user(email, password):
         with conn.cursor() as cursor:
 
             cursor.execute("""
-                SELECT password_hash
+                SELECT id, password_hash
                 FROM users
                 WHERE email = %s;
             """, (email,))
@@ -35,6 +35,9 @@ def authenticate_user(email, password):
             user = cursor.fetchone()
 
     if user is None:
-        return False
+        return None
 
-    return password_hasher.verify(password, user[0])
+    if password_hasher.verify(password, user[1]):
+        return user[0]
+
+    return None

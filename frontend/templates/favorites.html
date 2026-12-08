@@ -1,0 +1,23 @@
+<h1>Favorite Movies</h1>
+
+{% for movie in movies %}
+
+    <div>
+        <h2>{{ movie.title }}</h2>
+
+        {% if movie.poster_path %}
+            <img
+                src="https://image.tmdb.org/t/p/w300{{ movie.poster_path }}"
+                alt="{{ movie.title }}"
+            >
+        {% endif %}
+
+        <p>{{ movie.overview }}</p>
+        <p>Rating: {{ movie.vote_average }}</p>
+    </div>
+
+{% else %}
+
+    <p>Empty</p>
+
+{% endfor %}
