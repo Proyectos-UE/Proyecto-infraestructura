@@ -4,6 +4,7 @@ from backend.tmdb.api import get_movies, search_movies
 from backend.security import require_admin_key
 from backend.models import Movie
 from backend.db.database import get_connection
+from backend.db.favorites import get_favorites
 from flask import Flask, render_template, request
 from fastapi import Form
 from fastapi.responses import RedirectResponse
@@ -113,10 +114,20 @@ async def manage_users(request: Request):
 
         elif action == "login":
 
-            if await run_in_threadpool(
+            user_id = await run_in_threadpool(
                 authenticate_user, user_email, user_password
-            ):
-                mensaje = "Sesión iniciada correctamente"
+            )
+
+            if user_id is not None:
+
+                request.session.clear()
+                request.session["user_id"] = user_id
+
+                return RedirectResponse(
+                    url="/",
+                    status_code=303
+                )
+
 
             else:
                 mensaje = "Correo o contraseña incorrectos"
@@ -128,4 +139,23 @@ async def manage_users(request: Request):
             "email": user_email,
             "mensaje": mensaje
         }
-    )   
+    )  
+
+@rutas.get("/favorites", tags=["Favorites"])
+def favorites(request: Request):
+
+    user_id = request.session.get("user_id")
+
+    if user_id is None:
+        return RedirectResponse(
+            url="/login",
+            status_code=303
+        )
+
+    movies = get_favorites(user_id)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="favorites.html",
+        context={"movies": movies}
+    ) 
