@@ -1,20 +1,3 @@
-import pytest
-from fastapi.testclient import TestClient
-
-
-@pytest.fixture
-def client(monkeypatch):
-    # Credenciales ficticias para las pruebas, sin usar secretos reales.
-    monkeypatch.setenv("SESSION_SECRET_KEY", "test-secret-key")
-    monkeypatch.setenv("ADMIN_API_KEY", "test-admin-key")
-    monkeypatch.setenv("TMDB_API_TOKEN", "test-tmdb-token")
-
-    from backend.main import app
-
-    with TestClient(app) as client:
-        yield client
-
-
 def test_health(client):
     response = client.get("/health")
 
@@ -23,26 +6,31 @@ def test_health(client):
 
 
 def test_movies(client, monkeypatch):
-    monkeypatch.setattr(
-        "backend.routes.get_movies",
-        lambda: {
-            "results": [
-                {
-                    "id": 1,
-                    "title": "Test Movie",
-                    "overview": "Test description",
-                    "vote_average": 8.5,
-                    "poster_path": None,
-                }
-            ]
-        },
-    )
+    # /movies lee las películas guardadas en PostgreSQL (simulado aquí).
+    calls = []
+
+    def fake_stored_movies(limit, offset):
+        calls.append((limit, offset))
+        return [
+            {
+                "id": 1,
+                "title": "Test Movie",
+                "overview": "Test description",
+                "vote_average": 8.5,
+                "poster_path": None,
+                "release_date": None,
+                "popularity": 12.5,
+            }
+        ]
+
+    monkeypatch.setattr("backend.routes.get_stored_movies", fake_stored_movies)
 
     response = client.get("/movies")
 
     assert response.status_code == 200
     assert isinstance(response.json(), list)
     assert response.json()[0]["title"] == "Test Movie"
+    assert calls == [(20, 0)]
 
 
 def test_endpoint_not_found(client):
@@ -64,9 +52,10 @@ def test_search_without_title(client):
 
 
 def test_movie_service_unavailable(client, monkeypatch):
+    # TMDB caído: la página principal (que sigue consultando TMDB) responde 503.
     monkeypatch.setattr("backend.routes.get_movies", lambda: None)
 
-    response = client.get("/movies")
+    response = client.get("/")
 
     assert response.status_code == 503
 
