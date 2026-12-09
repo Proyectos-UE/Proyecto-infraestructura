@@ -1,5 +1,3 @@
-import sqlite3
-
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 
 from app import database, recommender, security
@@ -23,25 +21,25 @@ OwnerOnly = Depends(security.require_owner)
     dependencies=[Depends(limit_user_creation)],
     responses=errors(409, 422),
 )
-def create_user(body: UserCreate, conn: sqlite3.Connection = Depends(database.get_db)):
+def create_user(body: UserCreate, conn=Depends(database.get_db)):
     api_key = security.generate_api_key()
     try:
         user = database.create_user(conn, body.username, security.hash_api_key(api_key))
-    except sqlite3.IntegrityError:
+    except database.INTEGRITY_ERRORS:
         raise conflict(f"El nombre de usuario '{body.username}' ya existe")
     return {**user, "api_key": api_key}
 
 
 @router.get("/{user_id}/preferences", response_model=Preferences, dependencies=[OwnerOnly],
             summary="Ver preferencias", responses=errors(401, 403, 422))
-def get_preferences(user_id: int = Path(..., ge=1), conn: sqlite3.Connection = Depends(database.get_db)):
+def get_preferences(user_id: int = Path(..., ge=1), conn=Depends(database.get_db)):
     return database.get_preferences(conn, user_id)
 
 
 @router.put("/{user_id}/preferences", response_model=Preferences, dependencies=[OwnerOnly],
             summary="Sustituir preferencias (géneros y nota mínima)", responses=errors(401, 403, 422))
 def put_preferences(
-    body: Preferences, user_id: int = Path(..., ge=1), conn: sqlite3.Connection = Depends(database.get_db)
+    body: Preferences, user_id: int = Path(..., ge=1), conn=Depends(database.get_db)
 ):
     database.set_preferences(conn, user_id, sorted(set(body.genres)), body.min_rating)
     return database.get_preferences(conn, user_id)
@@ -49,7 +47,7 @@ def put_preferences(
 
 @router.get("/{user_id}/favorites", response_model=list[Movie], dependencies=[OwnerOnly],
             summary="Listar películas favoritas", responses=errors(401, 403, 422))
-def list_favorites(user_id: int = Path(..., ge=1), conn: sqlite3.Connection = Depends(database.get_db)):
+def list_favorites(user_id: int = Path(..., ge=1), conn=Depends(database.get_db)):
     return database.favorite_movies(conn, user_id)
 
 
@@ -57,7 +55,7 @@ def list_favorites(user_id: int = Path(..., ge=1), conn: sqlite3.Connection = De
              dependencies=[OwnerOnly], summary="Marcar una película como favorita",
              responses=errors(401, 403, 404, 409, 422))
 def add_favorite(
-    body: FavoriteCreate, user_id: int = Path(..., ge=1), conn: sqlite3.Connection = Depends(database.get_db)
+    body: FavoriteCreate, user_id: int = Path(..., ge=1), conn=Depends(database.get_db)
 ):
     movie = database.get_movie(conn, body.movie_id)
     if movie is None:
@@ -73,7 +71,7 @@ def add_favorite(
 def remove_favorite(
     user_id: int = Path(..., ge=1),
     movie_id: int = Path(..., ge=1),
-    conn: sqlite3.Connection = Depends(database.get_db),
+    conn=Depends(database.get_db),
 ):
     if not database.remove_favorite(conn, user_id, movie_id):
         raise not_found(f"La película {movie_id} no estaba en favoritas")
@@ -86,7 +84,7 @@ def remove_favorite(
 def get_recommendations(
     user_id: int = Path(..., ge=1),
     limit: int = Query(10, ge=1, le=50),
-    conn: sqlite3.Connection = Depends(database.get_db),
+    conn=Depends(database.get_db),
 ):
     favorites = database.favorite_ids(conn, user_id)
     if not favorites:
