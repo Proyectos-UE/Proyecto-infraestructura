@@ -15,6 +15,7 @@ def test_env(tmp_path, monkeypatch):
     monkeypatch.setenv("ADMIN_API_KEY", ADMIN_KEY)
     monkeypatch.setenv("TMDB_API_TOKEN", "token-de-prueba")
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "test.db"))
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("TMDB_MIN_INTERVAL", "0")          # los tests no esperan entre peticiones
     for name in ("RATE_LIMIT_GENERAL", "RATE_LIMIT_USER_CREATION", "RATE_LIMIT_INGEST"):
         monkeypatch.delenv(name, raising=False)           # valores por defecto salvo que el test los fije

@@ -13,7 +13,6 @@ Autorización:
 import hashlib
 import hmac
 import secrets
-import sqlite3
 from dataclasses import dataclass
 from typing import Optional
 
@@ -46,7 +45,7 @@ def hash_api_key(api_key: str) -> str:
 
 def get_principal(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
-    conn: sqlite3.Connection = Depends(database.get_db),
+    conn=Depends(database.get_db),
 ) -> Principal:
     if credentials is None or not credentials.credentials:
         raise unauthorized("Falta el token: envía la cabecera 'Authorization: Bearer <token>'")

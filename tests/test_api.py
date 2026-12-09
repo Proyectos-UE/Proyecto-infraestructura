@@ -126,7 +126,7 @@ def test_crear_usuario_devuelve_api_key_y_no_se_guarda_en_claro(client, db):
     response = client.post("/users", json={"username": "ana_cine"})
     assert response.status_code == 201
     api_key = response.json()["api_key"]
-    stored = db.execute("SELECT api_key_hash FROM users").fetchone()[0]
+    stored = db.execute("SELECT api_key_hash FROM users").fetchone()["api_key_hash"]
     assert api_key not in stored and len(stored) == 64
 
 
@@ -226,15 +226,21 @@ def test_recomendaciones(client, catalog):
     assert_error(client.get(url, params={"limit": 0}, headers=headers), 422, "validation_error")
 
 
-def test_recomendaciones_con_catalogo_vacio(client):
+def test_recomendaciones_con_catalogo_vacio(client, monkeypatch):
     user_id, headers = new_user(client)
-    # sin catálogo no se puede ni marcar favorita (404), así que se fuerza la situación en BD
-    conn = database.connect()
-    conn.execute("PRAGMA foreign_keys = OFF")
-    conn.execute("INSERT INTO favorites (user_id, movie_id, added_at) VALUES (?, 1, 'x')", (user_id,))
-    conn.commit()
-    conn.close()
-    assert_error(client.get(f"/users/{user_id}/recommendations", headers=headers), 409, "empty_catalog")
+
+    # Simula que el usuario tiene favoritos aunque el catálogo esté vacío.
+    monkeypatch.setattr(
+        database,
+        "favorite_ids",
+        lambda conn, uid: [1],
+    )
+
+    assert_error(
+        client.get(f"/users/{user_id}/recommendations", headers=headers),
+        409,
+        "empty_catalog",
+    )
 
 
 # ----------------------------------------------------------------------- ingesta

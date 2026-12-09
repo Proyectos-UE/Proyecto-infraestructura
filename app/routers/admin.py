@@ -1,5 +1,3 @@
-import sqlite3
-
 from fastapi import APIRouter, Depends, Query
 
 from app import database
@@ -38,7 +36,7 @@ def get_tmdb_client() -> TMDBClient:
 def ingest(
     body: IngestRequest = IngestRequest(),
     client: TMDBClient = Depends(get_tmdb_client),
-    conn: sqlite3.Connection = Depends(database.get_db),
+    conn=Depends(database.get_db),
 ):
     try:
         return run_ingestion(conn, client, body.pages)
@@ -48,5 +46,5 @@ def ingest(
 
 @router.get("/ingest/runs", response_model=list[IngestRun], summary="Historial de ingestas",
             responses=errors(401, 403, 422))
-def ingest_runs(limit: int = Query(20, ge=1, le=100), conn: sqlite3.Connection = Depends(database.get_db)):
+def ingest_runs(limit: int = Query(20, ge=1, le=100), conn=Depends(database.get_db)):
     return database.list_runs(conn, limit)

@@ -32,6 +32,7 @@ class Settings:
     rate_limit_general: int
     rate_limit_user_creation: int
     rate_limit_ingest: int
+    database_url: str = field(default="", repr=False)
 
 
 def get_settings() -> Settings:
@@ -62,6 +63,7 @@ def get_settings() -> Settings:
         tmdb_api_token=os.getenv("TMDB_API_TOKEN", "").strip(),
         tmdb_base_url=os.getenv("TMDB_BASE_URL", "http://127.0.0.1:9000/3").rstrip("/"),
         database_path=os.getenv("DATABASE_PATH", "data/movies.db"),
+        database_url=os.getenv("DATABASE_URL", "").strip(),
         tmdb_timeout=timeout,
         tmdb_max_retries=retries,
         tmdb_min_interval=min_interval,
