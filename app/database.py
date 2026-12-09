@@ -8,13 +8,21 @@ que el cambio a PostgreSQL afecta solo a este módulo.
 import json
 import os
 import sqlite3
-import psycopg
 from datetime import datetime, timezone
 from typing import Any, Iterator, Optional
 
 from app.config import get_settings
-DATABASE_ERRORS = (sqlite3.Error, psycopg.Error)
-INTEGRITY_ERRORS = (sqlite3.IntegrityError, psycopg.IntegrityError)
+
+# psycopg solo hace falta con PostgreSQL. Si no se puede cargar
+# (no instalado o bloqueado por el sistema), la app sigue con SQLite.
+try:
+    import psycopg
+    DATABASE_ERRORS = (sqlite3.Error, psycopg.Error)
+    INTEGRITY_ERRORS = (sqlite3.IntegrityError, psycopg.IntegrityError)
+except ImportError:
+    psycopg = None
+    DATABASE_ERRORS = (sqlite3.Error,)
+    INTEGRITY_ERRORS = (sqlite3.IntegrityError,)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS movies (
