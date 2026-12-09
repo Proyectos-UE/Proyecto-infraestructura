@@ -319,6 +319,21 @@
             .search-form input { width: 100%; }
             .search-form button { padding: 12px 16px; }
         }
+
+        .fav-btn {
+            margin-top: 14px;
+            padding: 9px 14px;
+            border: 1px solid #ff8296;
+            border-radius: 8px;
+            background: transparent;
+            color: #ff8296;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .fav-btn:hover { background: #392630; }
+        .fav-btn:disabled { opacity: .6; cursor: default; }
+        .fav-msg { display: block; margin-top: 8px; font-size: 12px; color: #aeb4c0; }
     </style>
 </head>
 
@@ -334,14 +349,6 @@
             </summary>
             <nav class="menu-panel" aria-label="Main navigation">
                 <span class="menu-heading">MY LIBRARY</span>
-                <a href="/users/me/watchlist">
-                    <span class="menu-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg></span>
-                    <span class="menu-copy">
-                        <strong>Watchlist</strong>
-                        <small>Movies to watch later</small>
-                    </span>
-                    <span class="menu-arrow" aria-hidden="true">›</span>
-                </a>
                 <a href="/users/me/favorites">
                     <span class="menu-icon favorite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 8.6c0 4.1-8.8 9.5-8.8 9.5S3.2 12.7 3.2 8.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.8 1.9z"/></svg></span>
                     <span class="menu-copy">
@@ -444,6 +451,9 @@
 
                         </p>
 
+                        <button type="button" class="fav-btn" data-movie-id="{{ movie.id }}">&#9825; Add to favorites</button>
+                        <span class="fav-msg" role="status"></span>
+
                     </div>
 
                 </div>
@@ -453,6 +463,31 @@
         </div>
 
     </main>
+
+
+    <script>
+        // Añadir a favoritos: POST /users/me/favorites/{id} con la cookie de sesión.
+        document.querySelectorAll(".fav-btn").forEach(function (btn) {
+            btn.addEventListener("click", async function () {
+                const msg = btn.nextElementSibling;
+                btn.disabled = true;
+                try {
+                    const r = await fetch("/users/me/favorites/" + btn.dataset.movieId, {
+                        method: "POST", credentials: "same-origin"
+                    });
+                    if (r.status === 401) { window.location.href = "/login"; return; }
+                    msg.textContent = {
+                        201: "Added to your favorites.",
+                        404: "This movie is not in the local catalogue yet.",
+                        409: "Already in your favorites."
+                    }[r.status] || "Something went wrong. Try again later.";
+                } catch (e) {
+                    msg.textContent = "Network error. Try again later.";
+                }
+                btn.disabled = false;
+            });
+        });
+    </script>
 
 </body>
 
