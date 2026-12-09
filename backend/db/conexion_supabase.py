@@ -1,32 +1,15 @@
-import psycopg2
-from dotenv import dotenv_values
-from pathlib import Path
+"""Comprobador de la conexión a Supabase.
 
-# Localizar el archivo .env
-env_path = Path(__file__).resolve().parents[2] / ".env"
+Usa la misma conexión que el resto de la app (database.get_connection),
+así no hay dos formas distintas de conectarse.
+Uso:  python -m backend.db.conexion_supabase
+"""
+from backend.db.database import get_connection
 
-# Obtener las credenciales
-config = dotenv_values(env_path)
-DATABASE_URL = config.get("DATABASE_URL")
-
-
-def get_connection():
-    if not DATABASE_URL:
-        raise ValueError("DATABASE_URL no encontrada en el .env")
-
-    return psycopg2.connect(
-        DATABASE_URL,
-        sslmode="require",
-        connect_timeout=10
-    )
-
-
-# Comprobar la conexión
 if __name__ == "__main__":
     try:
-        conn = get_connection()
+        with get_connection() as conn:
+            conn.execute("SELECT 1")
         print("Conexion correcta a Supabase")
-        conn.close()
-
     except Exception as error:
-        print("Error de conexion:", error)
+        print("Error de conexion:", type(error).__name__)
