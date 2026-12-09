@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_card.html" import movie_card %}
+{% block title %}Buscar · Movie Recommender{% endblock %}
+{% block subtitle %}Resultados de búsqueda{% endblock %}
+{% block header_extra %}
+        <form action="/web/search" method="get" class="search-form">
+            <input type="text" name="title" placeholder="Buscar una película..." value="{{ title or '' }}" minlength="2" maxlength="100" required>
+            <button type="submit">Buscar</button>
+        </form>
+{% endblock %}
+{% block content %}
+        <p class="count">Resultados para "{{ title }}": {{ total }} películas</p>
+        {% if movies %}
+        <div class="movies-grid">
+            {% for movie in movies %}{{ movie_card(movie, user) }}{% endfor %}
+        </div>
+        {% else %}
+        <p class="empty">No hay películas con ese título.</p>
+        {% endif %}
+{% endblock %}

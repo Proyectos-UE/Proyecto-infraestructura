@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_card.html" import movie_card %}
+{% block title %}Recomendaciones · Movie Recommender{% endblock %}
+{% block heading %}Recomendado para ti{% endblock %}
+{% block subtitle %}Calculado con TF-IDF y similitud coseno a partir de tus favoritas{% endblock %}
+{% block content %}
+        {% if items %}
+        <div class="movies-grid">
+            {% for item in items %}{{ movie_card(item.movie, user, score=item.score) }}{% endfor %}
+        </div>
+        {% else %}
+        <p class="empty">{{ reason }}</p>
+        {% endif %}
+{% endblock %}

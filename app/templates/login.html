@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Entrar · Movie Recommender{% endblock %}
+{% block heading %}Entrar{% endblock %}
+{% block subtitle %}Inicia sesión con tu clave personal o crea un usuario{% endblock %}
+{% block content %}
+        <section class="panel">
+            <h2>Iniciar sesión</h2>
+            <form method="post" action="/web/login">
+                <input type="hidden" name="action" value="login">
+                <label for="api_key">Clave personal (api_key)</label>
+                <input id="api_key" name="api_key" type="password" autocomplete="current-password" required>
+                <button class="btn btn-primary" type="submit">Entrar</button>
+            </form>
+        </section>
+        <section class="panel">
+            <h2>Registrarse</h2>
+            <form method="post" action="/web/login">
+                <input type="hidden" name="action" value="register">
+                <label for="username">Nombre de usuario</label>
+                <input id="username" name="username" pattern="[A-Za-z0-9_]{3,30}" required>
+                <small>3-30 caracteres: letras, números o guion bajo. Se te mostrará tu clave UNA sola vez.</small>
+                <button class="btn btn-primary" type="submit">Crear usuario</button>
+            </form>
+        </section>
+{% endblock %}

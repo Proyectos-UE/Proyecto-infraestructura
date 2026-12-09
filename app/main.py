@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import database
@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.errors import AppError
 from app.limits import limit_general
 from app.openapi_responses import errors
+from app import web
 from app.routers import admin, movies, users
 
 logger = logging.getLogger("app")
@@ -81,6 +82,9 @@ async def unexpected_error_handler(request: Request, exc: Exception):
     logger.exception("Error no controlado en %s %s", request.method, request.url.path)
     return _error(500, "internal_error", "Error interno del servidor")
 
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse("/web")
 
 @app.get("/health", tags=["Sistema"], summary="Estado del servicio", responses=errors(503))
 def health(conn: sqlite3.Connection = Depends(database.get_db)):
@@ -93,3 +97,4 @@ def health(conn: sqlite3.Connection = Depends(database.get_db)):
 app.include_router(movies.router)
 app.include_router(users.router)
 app.include_router(admin.router)
+app.include_router(web.router)  # interfaz HTML en /web (fuera de OpenAPI)

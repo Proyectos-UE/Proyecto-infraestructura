@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_card.html" import movie_card %}
+{% block title %}Favoritas · Movie Recommender{% endblock %}
+{% block heading %}Mis favoritas{% endblock %}
+{% block subtitle %}Movie Recommender · Tus películas favoritas en un solo sitio{% endblock %}
+{% block content %}
+        <p class="count">{{ movies|length }} {{ "película" if movies|length == 1 else "películas" }}</p>
+        {% if movies %}
+        <div class="movies-grid">
+            {% for movie in movies %}{{ movie_card(movie, user, action="remove") }}{% endfor %}
+        </div>
+        {% else %}
+        <p class="empty">Todavía no tienes favoritas. <a class="btn btn-primary" href="/web">Explorar el catálogo</a></p>
+        {% endif %}
+{% endblock %}

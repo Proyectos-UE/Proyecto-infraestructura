@@ -1,0 +1,32 @@
+{# Tarjeta de película (diseño original de la web de Ashley). action: "add" | "remove" | None #}
+{% macro movie_card(movie, user, action="add", score=None) %}
+<div class="movie-card">
+    <div class="no-poster">
+        <strong>{{ movie.title }}</strong>
+        <small>{{ movie.release_date or "" }}</small>
+    </div>
+    <div class="movie-info">
+        <h2 class="movie-title">{{ movie.title }}</h2>
+        <div class="movie-meta">
+            <span>{{ movie.release_date or "Sin fecha" }}</span>
+            <span class="rating">★ {{ "%.1f"|format(movie.vote_average) }}</span>
+        </div>
+        {% if movie.genres %}<p class="genres">{{ movie.genres|join(" · ") }}</p>{% endif %}
+        {% if score is not none %}<p class="score">Similitud: {{ "%.2f"|format(score) }}</p>{% endif %}
+        <p class="overview">{{ movie.overview or "Sin descripción." }}</p>
+    </div>
+    {% if user and action == "add" %}
+    <div class="card-actions">
+        <form method="post" action="/web/favorites/{{ movie.id }}">
+            <button class="btn btn-fav" type="submit">♥ Añadir a favoritas</button>
+        </form>
+    </div>
+    {% elif user and action == "remove" %}
+    <div class="card-actions">
+        <form method="post" action="/web/favorites/{{ movie.id }}/delete">
+            <button class="btn btn-remove" type="submit">✕ Quitar de favoritas</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+{% endmacro %}
