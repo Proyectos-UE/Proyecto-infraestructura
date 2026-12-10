@@ -1,14 +1,14 @@
 import os
+
 import psycopg
 from dotenv import load_dotenv
 
 load_dotenv()
 
+
 def get_connection():
-    return psycopg.connect(
-        host=os.getenv("POSTGRES_HOST"),
-        port=os.getenv("POSTGRES_PORT"),
-        dbname=os.getenv("POSTGRES_DB"),
-        user=os.getenv("POSTGRES_USER"),
-        password=os.getenv("POSTGRES_PASSWORD")
-    )
+    """Conexión a PostgreSQL (Supabase) usando DATABASE_URL del .env."""
+    url = os.getenv("DATABASE_URL")
+    if not url:
+        raise RuntimeError("DATABASE_URL no está configurada en el .env")
+    return psycopg.connect(url, connect_timeout=10, sslmode="require")

@@ -245,6 +245,21 @@
             }
         }
 
+
+        .fav-btn {
+            margin-top: 14px;
+            padding: 9px 14px;
+            border: 1px solid #ff8296;
+            border-radius: 8px;
+            background: transparent;
+            color: #ff8296;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .fav-btn:hover { background: #392630; }
+        .fav-btn:disabled { opacity: .6; cursor: default; }
+        .fav-msg { display: block; margin-top: 8px; font-size: 12px; color: #aeb4c0; }
     </style>
 </head>
 
@@ -345,7 +360,11 @@
 
                             </p>
 
-                        </div>
+                        
+                        <button type="button" class="fav-btn" data-movie-id="{{ movie.id }}">&#9825; Add to favorites</button>
+                        <span class="fav-msg" role="status"></span>
+
+                    </div>
 
                     </div>
 
@@ -369,6 +388,31 @@
         {% endif %}
 
     </main>
+
+
+    <script>
+        // Añadir a favoritos: POST /users/me/favorites/{id} con la cookie de sesión.
+        document.querySelectorAll(".fav-btn").forEach(function (btn) {
+            btn.addEventListener("click", async function () {
+                const msg = btn.nextElementSibling;
+                btn.disabled = true;
+                try {
+                    const r = await fetch("/users/me/favorites/" + btn.dataset.movieId, {
+                        method: "POST", credentials: "same-origin"
+                    });
+                    if (r.status === 401) { window.location.href = "/login"; return; }
+                    msg.textContent = {
+                        201: "Added to your favorites.",
+                        404: "This movie is not in the local catalogue yet.",
+                        409: "Already in your favorites."
+                    }[r.status] || "Something went wrong. Try again later.";
+                } catch (e) {
+                    msg.textContent = "Network error. Try again later.";
+                }
+                btn.disabled = false;
+            });
+        });
+    </script>
 
 </body>
 
