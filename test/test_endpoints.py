@@ -49,18 +49,20 @@ def test_ingest_pages_fuera_de_rango_422(client, monkeypatch, pages):
 
     assert response.status_code == 422
 
-
 def test_ingest_tmdb_falla_502(client, monkeypatch):
-    # get_movies() devuelve None si TMDB falla; la ingesta lo propaga como TypeError.
-    def fake_ingest(pages):
-        raise TypeError("'NoneType' object is not subscriptable")
 
-    monkeypatch.setattr("backend.routes.ingest_movies", fake_ingest)
+    monkeypatch.setattr(
+        "backend.tmdb.ingestion.get_movies",
+        lambda page: None
+    )
 
-    response = client.post("/admin/ingest", headers=ADMIN)
+    response = client.post(
+        "/admin/ingest",
+        headers=ADMIN
+    )
 
     assert response.status_code == 502
-    assert "NoneType" not in response.text  # no se filtra información interna
+    assert "NoneType" not in response.text
 
 
 @pytest.mark.parametrize("error", [psycopg.OperationalError("password=secreto"), RuntimeError("DATABASE_URL")])

@@ -55,6 +55,14 @@ def valid_movies(data):
 
     return valid
 
+def tmdb_call(func, *args):
+
+    try:
+        return valid_movies(func(*args))
+
+    except RuntimeError:
+        movie_service_error()
+
 def db_call(func, *args):
     """Ejecuta una operación de base de datos. Si PostgreSQL falla, devuelve 503 sin detalles internos."""
     try:
@@ -135,7 +143,7 @@ def home(request: Request):
     """
     Home con get movies y search movies
     """
-    movies = valid_movies(get_movies())
+    movies = tmdb_call(get_movies)
 
     return templates.TemplateResponse(
         request=request,
@@ -152,7 +160,7 @@ def home(request: Request):
     responses={**docs.UNAVAILABLE, **docs.RATE_LIMIT},
 )
 def movies():
-   return valid_movies(get_movies())
+   return tmdb_call(get_movies)
 
 
 @rutas.get(
@@ -180,7 +188,7 @@ def search(request: Request, title: str = Query(min_length=1, max_length=50)):
     if not title:
         raise HTTPException(status_code=422, detail="The title cannot be empty")
 
-    result_search = valid_movies(search_movies(title))
+    result_search = tmdb_call(search_movies, title)
 
     return templates.TemplateResponse(
         request=request,
@@ -211,6 +219,7 @@ def render_login(request: Request, email, mensaje, status_code=200):
     tags=["Users"],
     response_class=HTMLResponse,
     responses={
+        201: {"description": "User registered successfully"},
         303: {"description": "Successful login. Redirect to home."},
         400: {"description": "Invalid form data (email, password or action)."},
         401: {"description": "Wrong email or password."},
@@ -281,7 +290,7 @@ async def manage_users(request: Request):
     "/users/me/favorites",
     tags=["Favorites"],
     response_class=HTMLResponse,
-    responses={303: {"description": "Not logged in. Redirect to /login."}, **docs.UNAVAILABLE},
+    responses={303: {"description": "Not logged in. Redirect to /login."}, **docs.UNAVAILABLE, **docs.RATE_LIMIT},
 )
 def favorites(request: Request):
 
@@ -309,7 +318,7 @@ def favorites(request: Request):
     status_code=201,
     response_model=Message,
     dependencies=[Depends(require_same_origin)],
-    responses={**docs.UNAUTHORIZED, **docs.FORBIDDEN, **docs.NOT_FOUND, **docs.CONFLICT, **docs.UNAVAILABLE},
+    responses={**docs.UNAUTHORIZED, **docs.FORBIDDEN, **docs.NOT_FOUND, **docs.CONFLICT, **docs.UNAVAILABLE, **docs.RATE_LIMIT},
 )
 def create_favorite(
     request: Request,
@@ -343,7 +352,7 @@ def create_favorite(
     tags=["Favorites"],
     status_code=204,
     dependencies=[Depends(require_same_origin)],
-    responses={**docs.UNAUTHORIZED, **docs.FORBIDDEN, **docs.NOT_FOUND, **docs.UNAVAILABLE},
+    responses={**docs.UNAUTHORIZED, **docs.FORBIDDEN, **docs.NOT_FOUND, **docs.UNAVAILABLE, **docs.RATE_LIMIT},
 )
 def remove_favorite(request: Request, movie_id: int = Path(gt=0)):
     """

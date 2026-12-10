@@ -171,3 +171,33 @@ def test_delete_favorite(client, monkeypatch):
     assert response.status_code == 204
     assert response.content == b""
     assert calls == [(1, 1)]
+
+def test_movies_rechaza_registros_invalidos(
+    client,
+    monkeypatch
+):
+
+    monkeypatch.setattr(
+        "backend.routes.get_movies",
+        lambda: {
+            "results": [
+                {
+                    "id": 1,
+                    "title": "Valid Movie",
+                    "overview": "Description",
+                    "vote_average": 8.5,
+                    "poster_path": None
+                },
+                {
+                    "id": "abc",
+                    "title": "Invalid Movie"
+                }
+            ]
+        }
+    )
+
+    response = client.get("/movies")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["id"] == 1
