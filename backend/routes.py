@@ -17,7 +17,8 @@ from backend.security import (
     limit_ingest,
 )
 from backend.tmdb.api import get_movies, search_movies
-from backend.tmdb.ingestion import ingest_movies
+from backend.tmdb.ingestion import (ingest_movies, TMDBResponseError)
+from pydantic import ValidationError
 
 # El límite general se aplica a todas las rutas de este router.
 rutas = APIRouter(dependencies=[Depends(limit_general)])
@@ -32,6 +33,27 @@ MAX_PASSWORD = 128
 def movie_service_error():
     raise HTTPException(status_code=503, detail="Movie service is currently unavailable")
 
+def valid_movies(data):
+
+    if not isinstance(data, dict):
+        movie_service_error()
+
+    results = data.get("results")
+
+    if not isinstance(results, list):
+        movie_service_error()
+
+    valid = []
+
+    for raw in results:
+        try:
+            Movie.model_validate(raw)
+            valid.append(raw)
+
+        except ValidationError:
+            continue
+
+    return valid
 
 def db_call(func, *args):
     """Ejecuta una operación de base de datos. Si PostgreSQL falla, devuelve 503 sin detalles internos."""
@@ -90,12 +112,18 @@ async def admin_ingest(
 ):
     try:
         return await run_in_threadpool(ingest_movies, pages)
+
+    except TMDBResponseError:
+        raise HTTPException(
+            status_code=502,
+            detail="TMDB returned an invalid response"
+        )
+
     except (psycopg.Error, RuntimeError):
-        # PostgreSQL caído o configuración ausente (DATABASE_URL, TMDB_API_TOKEN).
-        raise HTTPException(status_code=503, detail="Ingestion service is currently unavailable")
-    except (TypeError, KeyError):
-        # get_movies() devuelve None si TMDB falla, o una respuesta sin "results".
-        raise HTTPException(status_code=502, detail="TMDB returned an invalid response")
+        raise HTTPException(
+            status_code=503,
+            detail="Ingestion service is currently unavailable"
+        )
 
 
 @rutas.get(
@@ -107,14 +135,12 @@ def home(request: Request):
     """
     Home con get movies y search movies
     """
-    movies = get_movies()
-    if movies is None:
-        movie_service_error()
+    movies = valid_movies(get_movies())
 
     return templates.TemplateResponse(
         request=request,
         name="home.html",
-        context={"movies": movies["results"]}
+        context={"movies": movies}
     )
 
 
@@ -126,12 +152,7 @@ def home(request: Request):
     responses={**docs.UNAVAILABLE, **docs.RATE_LIMIT},
 )
 def movies():
-    movies = get_movies()
-
-    if movies is None:
-        movie_service_error()
-
-    return movies["results"]
+   return valid_movies(get_movies())
 
 
 @rutas.get(
@@ -159,16 +180,13 @@ def search(request: Request, title: str = Query(min_length=1, max_length=50)):
     if not title:
         raise HTTPException(status_code=422, detail="The title cannot be empty")
 
-    result_search = search_movies(title)
-
-    if result_search is None:
-        movie_service_error()
+    result_search = valid_movies(search_movies(title))
 
     return templates.TemplateResponse(
         request=request,
         name="search.html",
         context={
-            "movies": result_search["results"],
+            "movies": result_search,
             "title": title
         }
     )
