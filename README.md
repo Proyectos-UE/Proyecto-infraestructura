@@ -1,4 +1,4 @@
-# Movie Recommendation System
+# Movie Recommender
 
 Proyecto de la asignatura de Infraestructura en la Nube orientado al desarrollo de un sistema de recomendación de películas. La aplicación permite consultar películas populares, realizar búsquedas, registrar usuarios y gestionar sus favoritos. También dispone de un proceso de ingesta de datos desde The Movie Database (TMDB) hacia una base de datos PostgreSQL alojada en Supabase.
 
@@ -50,7 +50,7 @@ Cuando el usuario accede a la página principal o busca una película, el backen
 1. El usuario accede a `/` o envía una búsqueda mediante `/movies/search`.
 2. FastAPI ejecuta `get_movies()` o `search_movies(title)`, definidas en `backend/tmdb/api.py`.
 3. El cliente realiza una petición HTTPS a TMDB utilizando el token configurado en el entorno.
-4. Se comprueba que la respuesta sea un objeto que contenga una lista `results`.
+4. Se comprueba que la respuesta sea un objeto que contenga una lista `results` y se validan sus elementos con el modelo Pydantic `Movie`, descartando los registros que no lo cumplan.
 5. FastAPI entrega los datos a las plantillas `home.html` o `search.html`, que generan la interfaz HTML.
 
 El endpoint `GET /movies` también consulta directamente TMDB, pero devuelve una lista JSON ajustada al modelo Pydantic `Movie`, en lugar de una página HTML.
@@ -71,7 +71,7 @@ sequenceDiagram
 
 El endpoint `GET /movies/stored` tiene una finalidad diferente: consultar el catálogo persistido en PostgreSQL. Utiliza la función `get_stored_movies()` de `backend/db/movies.py` y el modelo `StoredMovie`.
 
-Los resultados se ordenan por popularidad descendente y, en caso de empate, por identificador. Se admite paginación mediante `limit` (entre 1 y 100, por defecto 20) y `offset` (entero no negativo, por defecto 0).
+Los resultados se ordenan por popularidad descendente, dejando los valores nulos al final y, en caso de empate, por identificador. Se admite paginación mediante `limit` (entre 1 y 100, por defecto 20) y `offset` (entero no negativo, por defecto 0).
 
 Por ejemplo:
 
@@ -131,7 +131,7 @@ Cada elemento de la lista `results` se procesa mediante `validate_movie(raw)`. L
 | `release_date` | Fecha interpretable mediante `date.fromisoformat()`; si es nula o vacía, se transforma en `None`. |
 | `popularity` | Número finito no negativo. |
 
-Los registros que incumplen las reglas no deben insertarse. El validador comprueba también que el registro sea un objeto. En la versión adjunta existe una limitación en el registro del error de ingesta: al intentar mostrar el ID de un elemento rechazado que no sea un diccionario, el proceso puede fallar. Esta situación debe corregirse y probarse antes de la entrega definitiva.
+Los registros que incumplen las reglas se descartan y se contabilizan como rechazados. El validador comprueba también que el registro sea un objeto. Si no es un diccionario, la ingesta registra el rechazo sin intentar acceder a su identificador y continúa con el siguiente elemento.
 
 ### 3.4. Carga en PostgreSQL
 
@@ -197,7 +197,7 @@ flowchart TD
     M -->|No| N[Devolver resumen de ingesta]
 ```
 
-El diagrama representa el flujo normal previsto, con descarte de registros inválidos y finalización ante fallos externos. El manejo de elementos que no sean objetos tiene la limitación indicada en el apartado 3.3.
+El diagrama representa el flujo de ingesta implementado. Los registros inválidos se descartan sin interrumpir el procesamiento. Si la respuesta de TMDB no es válida o se produce un fallo de base de datos, la ingesta se interrumpe y el endpoint devuelve un error controlado.
 
 ### 3.6. Cómo ejecutar la ingesta
 
@@ -410,8 +410,11 @@ Proyecto-infraestructura/
 │   ├── test_api.py
 │   ├── test_endpoints.py
 │   ├── test_ingestion.py
+│   ├── test_integracion_real.py
 │   ├── test_openapi.py
 │   └── test_ratelimit.py
+├── docs/
+│   └── Diagrama_AWS.png          # Propuesta de despliegue en AWS
 ├── requirements.txt
 ├── .gitignore
 └── README.md
@@ -567,7 +570,7 @@ Los principales códigos HTTP utilizados son:
 | 502 | Respuesta externa inválida durante la ingesta, según los errores capturados. |
 | 503 | Servicio externo o base de datos no disponible, según los errores capturados. |
 
-Las respuestas reutilizables para OpenAPI se definen en `backend/openapi_responses.py`. La versión actual controla diversos fallos externos y de base de datos; aún quedan casos de error y detalles de documentación que deben revisarse antes de la entrega final.
+Las respuestas reutilizables para OpenAPI se definen en `backend/openapi_responses.py`. En las consultas a TMDB, una respuesta no válida se traduce en HTTP 503. Durante la ingesta, `TMDBResponseError` se traduce en HTTP 502, mientras que los errores de PostgreSQL o de configuración capturados se traducen en HTTP 503, sin devolver detalles internos al usuario. Los identificadores de favoritos deben ser enteros positivos; en la versión revisada queda por aplicarles también el límite superior de `INTEGER` de PostgreSQL. Asimismo, queda por completar la documentación de HTTP 429 en `GET /health` y `GET /login`, documentar el cuerpo del formulario de `POST /login` en OpenAPI y ajustar la comparación de la clave de administrador para entradas no ASCII.
 
 ## 9. Pruebas
 
@@ -582,25 +585,78 @@ python -m pytest -v
 | `test_api.py` | Respuestas de la API, consultas de películas y errores. |
 | `test_endpoints.py` | Endpoints de ingesta, catálogo, usuarios y favoritos, incluyendo accesos y errores. |
 | `test_ingestion.py` | Inserción, detección de duplicados y rechazo de películas inválidas. |
+| `test_integracion_real.py` | Prueba HTTP real de la ingesta desde TMDB hasta PostgreSQL y de la consulta del catálogo almacenado. |
 | `test_openapi.py` | Disponibilidad de la documentación, rutas, modelos y códigos HTTP. |
 | `test_ratelimit.py` | Funcionamiento de los límites de peticiones. |
 
-Las pruebas utilizan `TestClient`, credenciales ficticias y simulaciones (`monkeypatch`) de operaciones externas y de base de datos. Estas permiten comprobar el comportamiento de la aplicación de forma aislada y reproducible sin realizar ingestas sobre la base de datos compartida.
+Las pruebas habituales utilizan `TestClient`, credenciales ficticias y simulaciones (`monkeypatch`) de operaciones externas y de base de datos. Estas permiten comprobar el comportamiento de la aplicación de forma aislada y reproducible sin realizar ingestas sobre la base de datos compartida.
 
-La versión adjunta no incluye una prueba de integración contra TMDB y PostgreSQL reales. Para verificar la comunicación completa entre servicios, se debe realizar también una comprobación en un entorno autorizado de pruebas. No se incluyen resultados numéricos de ejecución de Pytest que no hayan sido verificados.
+### 9.1. Prueba de integración real
 
-## 10. Estado y limitaciones
+Además de las pruebas con simulaciones, `test_integracion_real.py` comprueba la comunicación entre FastAPI, la API real de TMDB y PostgreSQL. La prueba inicia un servidor HTTP local, ejecuta una ingesta de una página, comprueba los contadores de la respuesta y verifica que las películas almacenadas se pueden consultar mediante `/movies/stored`.
+
+Para ejecutarla se necesitan dos variables de entorno: `TEST_DATABASE_URL`, que debe apuntar a una base PostgreSQL independiente y exclusiva de pruebas, y `TMDB_REAL_TOKEN`, un token de lectura válido de TMDB. No se debe utilizar la base compartida del proyecto. Si faltan estas variables, Pytest omite la prueba automáticamente.
+
+Ejemplo en PowerShell:
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql://USUARIO:CONTRASENA@HOST:5432/BASE_PRUEBAS"
+$env:TMDB_REAL_TOKEN = "TU_TOKEN_DE_LECTURA_TMDB"
+python -m pytest test/test_integracion_real.py -v
+```
+
+La prueba crea las tablas si no existen y puede insertar películas en la base de pruebas; no elimina tablas ni registros. Para ejecutar únicamente las pruebas habituales:
+
+```bash
+python -m pytest -v --ignore=test/test_integracion_real.py
+```
+
+Los resultados de la ejecución deben comprobarse en el entorno de evaluación. La existencia de la prueba de integración no implica que se haya ejecutado correctamente con servicios reales.
+
+## 10. Propuesta de despliegue en AWS
+
+Para desplegar Movie Recommender en AWS, proponemos utilizar Amazon EC2 para ejecutar la aplicación y Amazon RDS para almacenar los datos. Se trata de una propuesta teórica; actualmente la aplicación utiliza PostgreSQL alojado en Supabase y no se ha desplegado en AWS.
+
+![Diagrama de despliegue de Movie Recommender en AWS](docs/Diagrama_AWS.png)
+
+### 10.1. Servicios y funcionamiento
+
+- **Amazon EC2:** máquina virtual en la que ejecutaríamos el backend desarrollado con FastAPI y el frontend con Jinja2.
+- **Amazon RDS:** servicio que nos permitiría alojar PostgreSQL en AWS, sustituyendo Supabase y conservando el esquema de películas, usuarios y favoritos.
+- **Amazon VPC:** red dentro de AWS que permite conectar la aplicación con la base de datos.
+- **Security Groups:** reglas que utilizaríamos para controlar las conexiones al servidor y permitir el acceso a PostgreSQL únicamente desde la aplicación.
+
+El usuario accedería a la aplicación desde su navegador mediante HTTPS. FastAPI se comunicaría con PostgreSQL a través del puerto 5432 y seguiría realizando peticiones HTTPS a la API externa de TMDB para las consultas de películas y la ingesta de datos.
+
+Hemos elegido estos servicios porque permiten trasladar el proyecto a AWS manteniendo su estructura y reutilizando la mayor parte del código actual.
+
+### 10.2. Pasos para realizar el despliegue
+
+1. Crear una instancia Linux en Amazon EC2 y una base de datos PostgreSQL en Amazon RDS dentro de la misma VPC.
+2. Configurar los permisos de red: permitir HTTPS hacia EC2, limitar el acceso de administración (SSH) a las direcciones autorizadas y permitir el puerto 5432 de RDS únicamente desde EC2. La base de datos no sería accesible públicamente.
+3. Descargar el proyecto desde GitHub en EC2 e instalar las dependencias con `python -m pip install -r requirements.txt`.
+4. Crear el archivo `.env` con las credenciales de TMDB, la nueva `DATABASE_URL` de RDS y los secretos de administración y sesión. Configurar `SESSION_HTTPS_ONLY=true` para el acceso mediante HTTPS.
+5. Crear las tablas mediante `python -m backend.db.crear_tablas`. Si fuera necesario conservar los usuarios, favoritos y películas actuales, migraríamos los datos desde Supabase a RDS de forma segura.
+6. Ejecutar FastAPI con Uvicorn y configurar un servidor web que gestione HTTPS con un certificado válido y redirija las peticiones a la aplicación. Mantener el proceso de la aplicación en ejecución en EC2.
+7. Realizar la ingesta inicial si fuera necesaria y comprobar las consultas a TMDB, el registro, el inicio de sesión y la gestión de favoritos. Revisar también el funcionamiento de los endpoints y las pruebas.
+
+## 11. Estado actual, limitaciones y roadmap
 
 - La web consulta películas directamente a TMDB; el catálogo de PostgreSQL se consulta mediante `/movies/stored`.
 - La ingesta incorpora validación y control de duplicados. No actualiza películas previamente almacenadas.
 - Los favoritos solo pueden asociarse a películas ya presentes en PostgreSQL.
-- El validador contempla registros que no sean objetos, pero el mensaje de rechazo de la ingesta necesita una corrección para esos casos.
 - La disponibilidad del catálogo en tiempo real depende de TMDB y la de usuarios, favoritos y catálogo almacenado depende de PostgreSQL.
 - El entrenamiento del modelo y la devolución de recomendaciones aún no están implementados en esta versión.
 
-La documentación de desarrollo, las decisiones técnicas adicionales, el uso real de IA por parte de los integrantes y el diseño de despliegue en AWS deben completarse con las evidencias del equipo para la entrega final. No se presenta aquí un despliegue AWS como realizado ni se atribuyen contribuciones o usos de IA no comprobados.
+### 11.1. Mejoras futuras
 
-## 11. Equipo
+Nuestra prioridad sería desarrollar, entrenar e integrar un modelo de Machine Learning para generar recomendaciones. Para ello, utilizaríamos el catálogo almacenado y valoraríamos qué información adicional necesitamos incorporar a la ingesta según el algoritmo elegido.
+
+Después, podríamos automatizar la ingesta y la actualización de películas existentes, ampliar las opciones de búsqueda, permitir guardar películas que todavía no estén almacenadas y mejorar la interfaz web. También planteamos ampliar las pruebas, optimizar el rendimiento y la seguridad, y realizar el despliegue real en AWS descrito en el apartado anterior.
+
+La documentación de desarrollo y del uso de IA por parte de cada integrante se documentará en la memoria del proyecto, que se prepara por separado. El modelo de recomendación y el despliegue real en AWS forman parte del trabajo futuro.
+
+## 12. Equipo
 
 - Andrea Belaunzaran
 - Ashley Harris
