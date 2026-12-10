@@ -8,8 +8,6 @@ import pytest
 ADMIN = {"X-API-Key": "test-admin-key"}
 SUMMARY = {"recibidas": 20, "insertadas": 18, "duplicadas": 1, "rechazadas": 1}
 
-
-# ------------------------------------------------------------ POST /admin/ingest
 def test_ingest_requires_admin_key(client, monkeypatch):
     called = []
     monkeypatch.setattr("backend.routes.ingest_movies", lambda pages: called.append(pages))
@@ -51,18 +49,20 @@ def test_ingest_pages_fuera_de_rango_422(client, monkeypatch, pages):
 
     assert response.status_code == 422
 
-
 def test_ingest_tmdb_falla_502(client, monkeypatch):
-    # get_movies() devuelve None si TMDB falla; la ingesta lo propaga como TypeError.
-    def fake_ingest(pages):
-        raise TypeError("'NoneType' object is not subscriptable")
 
-    monkeypatch.setattr("backend.routes.ingest_movies", fake_ingest)
+    monkeypatch.setattr(
+        "backend.tmdb.ingestion.get_movies",
+        lambda page: None
+    )
 
-    response = client.post("/admin/ingest", headers=ADMIN)
+    response = client.post(
+        "/admin/ingest",
+        headers=ADMIN
+    )
 
     assert response.status_code == 502
-    assert "NoneType" not in response.text  # no se filtra información interna
+    assert "NoneType" not in response.text
 
 
 @pytest.mark.parametrize("error", [psycopg.OperationalError("password=secreto"), RuntimeError("DATABASE_URL")])
@@ -77,12 +77,10 @@ def test_ingest_postgres_falla_503(client, monkeypatch, error):
     assert response.status_code == 503
     assert "secreto" not in response.text and "DATABASE_URL" not in response.text
 
-
-# ------------------------------------------------------------------ GET /movies
 def test_movies_base_de_datos_vacia(client, monkeypatch):
     monkeypatch.setattr("backend.routes.get_stored_movies", lambda limit, offset: [])
 
-    response = client.get("/movies")
+    response = client.get("/movies/stored")
 
     assert response.status_code == 200
     assert response.json() == []
@@ -94,14 +92,14 @@ def test_movies_postgres_caido_503(client, monkeypatch):
 
     monkeypatch.setattr("backend.routes.get_stored_movies", fake)
 
-    assert client.get("/movies").status_code == 503
+    assert client.get("/movies/stored").status_code == 503
 
 
 @pytest.mark.parametrize("query", ["limit=0", "limit=101", "offset=-1", "limit=abc"])
 def test_movies_parametros_invalidos_422(client, monkeypatch, query):
     monkeypatch.setattr("backend.routes.get_stored_movies", lambda limit, offset: [])
 
-    assert client.get(f"/movies?{query}").status_code == 422
+    assert client.get(f"/movies/stored?{query}").status_code == 422
 
 
 def test_movies_acepta_fecha_y_pelicula_sin_sinopsis(client, monkeypatch):
@@ -116,7 +114,7 @@ def test_movies_acepta_fecha_y_pelicula_sin_sinopsis(client, monkeypatch):
         ],
     )
 
-    response = client.get("/movies?limit=5&offset=10")
+    response = client.get("/movies/stored?limit=5&offset=10")
 
     assert response.status_code == 200
     assert response.json()[0]["release_date"] == "1999-10-15"

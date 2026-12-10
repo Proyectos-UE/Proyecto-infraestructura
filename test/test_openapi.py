@@ -16,7 +16,7 @@ def test_rutas_documentadas(client):
 
     assert set(paths) >= {
         "/health", "/admin/status", "/admin/ingest", "/movies", "/movies/search",
-        "/login", "/users/me/favorites", "/users/me/favorites/{movie_id}",
+        "/login", "/users/me/favorites","/movies/stored", "/users/me/favorites/{movie_id}",
     }
     assert "post" in paths["/admin/ingest"]
     assert set(paths["/users/me/favorites/{movie_id}"]) == {"post", "delete"}
@@ -39,13 +39,32 @@ def test_favoritos_documentan_sus_codigos(client):
     assert {"204", "401", "403", "404", "422", "503"} <= set(ops["delete"]["responses"])
 
 
+def test_stored_movies_documenta_el_modelo_y_el_503(client):
+    operation = get_spec(client)["paths"]["/movies/stored"]["get"]
+
+    assert {"200", "422", "429", "503"} <= set(
+        operation["responses"]
+    )
+
+    schema = operation["responses"]["200"]["content"][
+        "application/json"
+    ]["schema"]
+
+    assert schema["items"]["$ref"].endswith("/StoredMovie")
+
+
 def test_movies_documenta_el_modelo_y_el_503(client):
     operation = get_spec(client)["paths"]["/movies"]["get"]
 
-    assert {"200", "422", "429", "503"} <= set(operation["responses"])
-    schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
-    assert schema["items"]["$ref"].endswith("/Movie")
+    assert {"200", "429", "503"} <= set(
+        operation["responses"]
+    )
 
+    schema = operation["responses"]["200"]["content"][
+        "application/json"
+    ]["schema"]
+
+    assert schema["items"]["$ref"].endswith("/Movie")
 
 def test_admin_status_documenta_401_y_429(client):
     assert {"200", "401", "429"} <= set(get_spec(client)["paths"]["/admin/status"]["get"]["responses"])

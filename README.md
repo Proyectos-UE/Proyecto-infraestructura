@@ -1,663 +1,666 @@
-# 🎬 Sistema de Recomendación de Películas
+# Movie Recommender
 
-Sistema web de recomendación de películas que genera sugerencias personalizadas a partir de las preferencias e interacciones de los usuarios.
+Proyecto de la asignatura de Infraestructura en la Nube orientado al desarrollo de un sistema de recomendación de películas. La aplicación permite consultar películas populares, realizar búsquedas, registrar usuarios y gestionar sus favoritos. También dispone de un proceso de ingesta de datos desde The Movie Database (TMDB) hacia una base de datos PostgreSQL alojada en Supabase.
 
-El proyecto utiliza **FastAPI** como backend, **HTML y CSS** para la interfaz web y **The Movie Database (TMDB) API** para obtener información actualizada sobre películas.
+El objetivo final es utilizar las películas almacenadas como conjunto de datos para entrenar un modelo de Machine Learning e integrar sus recomendaciones en la aplicación. En la versión actual, la consulta de películas, la ingesta, el almacenamiento y la gestión de usuarios y favoritos están implementados. El entrenamiento del modelo y el endpoint de recomendaciones están pendientes de desarrollo.
 
-Las preferencias e interacciones de los usuarios registrados se almacenarán en una base de datos y serán utilizadas por el sistema de recomendación para generar sugerencias personalizadas.
+## 1. Tecnologías utilizadas
 
-## 📌 Descripción
+| Tecnología | Función en el proyecto |
+|---|---|
+| Python | Desarrollo del backend y procesamiento de datos. |
+| FastAPI | Implementación de la API REST y documentación OpenAPI. |
+| Uvicorn | Ejecución del servidor ASGI. |
+| Jinja2, HTML, CSS y JavaScript | Interfaz web e interacción con los endpoints. |
+| TMDB API | Fuente externa de información sobre películas. |
+| PostgreSQL | Almacenamiento relacional de películas, usuarios y favoritos. |
+| Supabase | Alojamiento gestionado de PostgreSQL en la nube. |
+| Psycopg 3 | Conexión y ejecución de consultas SQL desde Python. |
+| Pydantic | Definición y validación de los modelos de respuesta. |
+| Requests | Peticiones HTTP a TMDB. |
+| pwdlib / Argon2 | Hash y verificación de contraseñas. |
+| Pytest y HTTPX | Pruebas automatizadas de la aplicación. |
 
-El objetivo del proyecto es desarrollar una plataforma capaz de recomendar películas adaptándose a los gustos de cada usuario.
+## 2. Arquitectura y flujo de datos
 
-La aplicación permitirá buscar películas y consultar su información utilizando los datos proporcionados por TMDB.
+La arquitectura separa el consumo de información en tiempo real del proceso de ingesta y almacenamiento. FastAPI actúa como intermediario entre el usuario, TMDB y PostgreSQL. El navegador no necesita disponer de las credenciales de ninguno de estos servicios.
 
-Los usuarios registrados también podrán indicar sus preferencias mediante sus interacciones con las películas, principalmente:
-
-- ⭐ Añadir películas a una lista de películas que les han gustado.
-- 🔖 Añadir películas a una lista de películas que quieren ver en el futuro.
-
-Estas interacciones se almacenarán en la base de datos asociadas al usuario y podrán utilizarse como variables para generar recomendaciones personalizadas.
-
-La lista de películas que han gustado al usuario representa una señal directa de preferencia, mientras que la lista de películas pendientes de ver representa una señal de interés.
-
-## ✨ Funcionalidades
-
-### 🔎 Búsqueda de películas
-
-Los usuarios podrán buscar películas por título.
-
-La aplicación realizará la consulta a través de la API de TMDB y mostrará los resultados en la interfaz web.
-
-La búsqueda será una funcionalidad pública y no requerirá que el usuario haya iniciado sesión.
-
-### 🎬 Información de las películas
-
-Los usuarios podrán consultar información obtenida mediante TMDB, como:
-
-- Título
-- Póster
-- Sinopsis
-- Géneros
-- Fecha de estreno
-- Valoración
-- Popularidad
-- Reparto
-- Director
-
-### ⭐ Películas que me gustan
-
-Los usuarios autenticados podrán añadir películas a una lista personal de películas que les han gustado.
-
-Esta información se almacenará en la base de datos y podrá utilizarse como una señal de preferencia para el sistema de recomendación.
-
-### 🔖 Lista de películas para ver
-
-Los usuarios autenticados podrán guardar películas que quieran ver en el futuro.
-
-Esta información también se almacenará en la base de datos. Se considerará una señal de interés diferente de una película marcada explícitamente como favorita o que le haya gustado al usuario.
-
-### 🤖 Sistema de recomendación
-
-El sistema utilizará las preferencias e interacciones almacenadas para generar recomendaciones personalizadas.
-
-Entre las variables que podrán utilizarse se encuentran:
-
-- Películas que le han gustado al usuario.
-- Películas guardadas para ver posteriormente.
-- Géneros.
-- Actores.
-- Directores.
-- Palabras clave.
-- Valoración.
-- Popularidad.
-- Otras características obtenidas mediante TMDB.
-
-El sistema de recomendación utilizará técnicas de aprendizaje no supervisado. Durante el desarrollo se estudiarán y compararán diferentes alternativas para seleccionar la técnica más adecuada.
-
-Entre las técnicas consideradas se encuentran:
-
-- K-Means.
-- Clustering jerárquico.
-- DBSCAN.
-- Técnicas de reducción de dimensionalidad.
-
-## 🌐 API y aplicación web
-
-El backend de la aplicación está desarrollado utilizando **FastAPI**.
-
-FastAPI gestiona los endpoints de la aplicación y genera automáticamente documentación OpenAPI.
-
-La documentación interactiva puede consultarse durante la ejecución local en:
-
-`/docs`
-
-La aplicación diferencia entre recursos públicos y recursos que requieren autenticación.
-
-### Recursos públicos
-
-Los usuarios podrán acceder sin autenticación a funcionalidades como:
-
-- Página principal.
-- Búsqueda de películas.
-- Consulta de información cinematográfica.
-
-La información sobre las películas se obtiene mediante la API externa de TMDB.
-
-### Recursos protegidos
-
-Las operaciones asociadas a información personal del usuario requerirán autenticación.
-
-Entre ellas:
-
-- Añadir o eliminar películas de la lista de películas que le gustan.
-- Añadir o eliminar películas de la lista de películas para ver.
-- Consultar las preferencias almacenadas del usuario.
-- Obtener recomendaciones personalizadas cuando estas dependan de información asociada al usuario.
-
-La aplicación también dispone de recursos administrativos protegidos mediante credenciales específicas.
-
-## 🏗️ Arquitectura
-
-La arquitectura general del proyecto será:
-
-```text
-                    ┌─────────────────┐
-                    │     Usuario     │
-                    └────────┬────────┘
-                             │
-                             ▼
-                    ┌─────────────────┐
-                    │   HTML + CSS    │
-                    │  Interfaz web   │
-                    └────────┬────────┘
-                             │
-                             ▼
-                    ┌─────────────────┐
-                    │     FastAPI     │
-                    │     Backend     │
-                    └────────┬────────┘
-                             │
-              ┌──────────────┼──────────────┐
-              │              │              │
-              ▼              ▼              ▼
-        ┌──────────┐   ┌──────────┐   ┌──────────────┐
-        │ TMDB API │   │ Base de  │   │ Recomendador │
-        │          │   │  datos   │   │              │
-        └──────────┘   └──────────┘   └──────────────┘
-                             │              ▲
-                             │              │
-                             └──────────────┘
-                         Preferencias e
-                          interacciones
+```mermaid
+flowchart LR
+    U[Usuario / navegador] <-->|HTTP| API[FastAPI]
+    API -->|Renderiza páginas HTML| WEB[Plantillas Jinja2]
+    WEB --> U
+    API <-->|HTTPS / consultas y búsquedas| TMDB[API externa TMDB]
+    API <-->|SQL mediante Psycopg| DB[(PostgreSQL / Supabase)]
+    TMDB --> ING[Proceso de ingesta]
+    API -->|POST /admin/ingest| ING
+    ING --> VAL[Validación y transformación]
+    VAL --> DB
+    DB -.-> ML[Entrenamiento del modelo pendiente]
+    ML -.-> REC[Recomendaciones pendientes]
+    REC -.-> API
 ```
 
-TMDB proporciona la información cinematográfica.
+Las líneas discontinuas representan funcionalidades previstas que todavía no están implementadas.
 
-La API propia de la aplicación gestiona las funcionalidades internas, incluyendo las interacciones de los usuarios y el acceso a los datos almacenados.
+### 2.1. Consulta de películas en tiempo real
 
-La base de datos almacena las preferencias e interacciones de los usuarios.
+Cuando el usuario accede a la página principal o busca una película, el backend realiza una petición a TMDB y presenta los resultados obtenidos. Las consultas de películas populares y búsquedas no necesitan que las películas estén almacenadas previamente en PostgreSQL.
 
-El sistema de recomendación utiliza esta información para generar predicciones y recomendaciones personalizadas.
+1. El usuario accede a `/` o envía una búsqueda mediante `/movies/search`.
+2. FastAPI ejecuta `get_movies()` o `search_movies(title)`, definidas en `backend/tmdb/api.py`.
+3. El cliente realiza una petición HTTPS a TMDB utilizando el token configurado en el entorno.
+4. Se comprueba que la respuesta sea un objeto que contenga una lista `results` y se validan sus elementos con el modelo Pydantic `Movie`, descartando los registros que no lo cumplan.
+5. FastAPI entrega los datos a las plantillas `home.html` o `search.html`, que generan la interfaz HTML.
 
-## 🔐 Seguridad
+El endpoint `GET /movies` también consulta directamente TMDB, pero devuelve una lista JSON ajustada al modelo Pydantic `Movie`, en lugar de una página HTML.
 
-Las credenciales y claves utilizadas por la aplicación se almacenan mediante variables de entorno y no se incluyen directamente en el código fuente.
-
-El archivo `.env` contiene las credenciales necesarias para ejecutar la aplicación, por ejemplo:
-
-```text
-TMDB_API_KEY=...
-TMDB_API_TOKEN=...
-ADMIN_API_KEY=...
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant F as FastAPI
+    participant T as TMDB API
+    U->>F: GET / o GET /movies/search?title=Interstellar
+    F->>T: Petición HTTPS con token Bearer
+    T-->>F: Respuesta JSON con results
+    F->>F: Comprobación de estructura
+    F-->>U: Página HTML con películas
 ```
 
-El archivo `.env` está incluido en `.gitignore` y no debe subirse al repositorio.
+### 2.2. Consulta de películas almacenadas
 
-La aplicación diferencia entre endpoints públicos y protegidos.
+El endpoint `GET /movies/stored` tiene una finalidad diferente: consultar el catálogo persistido en PostgreSQL. Utiliza la función `get_stored_movies()` de `backend/db/movies.py` y el modelo `StoredMovie`.
 
-Los endpoints públicos permiten realizar operaciones que no acceden a información privada, como buscar películas.
+Los resultados se ordenan por popularidad descendente, dejando los valores nulos al final y, en caso de empate, por identificador. Se admite paginación mediante `limit` (entre 1 y 100, por defecto 20) y `offset` (entero no negativo, por defecto 0).
 
-Los recursos administrativos están protegidos mediante una API Key enviada mediante la cabecera `X-API-Key`. Si las credenciales no se proporcionan o son incorrectas, la API devuelve un código HTTP `401 Unauthorized`.
-
-Las operaciones asociadas a información personal del usuario, como sus películas favoritas o su lista de películas pendientes, requerirán autenticación del usuario cuando dichas funcionalidades sean implementadas.
-
-## ⚠️ Gestión de errores
-
-Las llamadas realizadas a servicios externos incluyen tratamiento controlado de errores.
-
-La aplicación contempla situaciones como:
-
-- Timeout en una petición externa.
-- Errores HTTP devueltos por TMDB.
-- Problemas de conexión.
-- Respuestas JSON no válidas.
-- Falta de credenciales para acceder a recursos protegidos.
-
-Cuando TMDB no está disponible, la aplicación devuelve un error controlado `503 Service Unavailable` en lugar de producir un error interno no gestionado.
-
-Los intentos de acceso a recursos protegidos sin las credenciales necesarias devuelven `401 Unauthorized`.
-
-## 📝 Validación
-
-FastAPI realiza la validación de los parámetros recibidos por los endpoints.
-
-Los parámetros obligatorios que no se proporcionan correctamente generan respuestas HTTP de tipo `4xx`, evitando procesar peticiones con datos inválidos.
-
-Se podrán añadir restricciones adicionales dependiendo de los datos requeridos por cada endpoint.
-
-## 📖 Documentación OpenAPI
-
-FastAPI genera automáticamente la especificación OpenAPI de la aplicación.
-
-Durante la ejecución local, la documentación interactiva puede consultarse mediante:
-
-`http://127.0.0.1:8000/docs`
-
-Desde esta interfaz es posible consultar los endpoints disponibles, sus parámetros y códigos de respuesta, así como probar las operaciones de la API.
-
-Los endpoints protegidos permiten comprobar desde esta documentación el comportamiento de la aplicación con y sin credenciales.
-
-## 🗄️ Diseño de la base de datos
-
-La aplicación utilizará una base de datos para almacenar la información de los usuarios y sus interacciones con las películas.
-
-El objetivo es que estas interacciones puedan utilizarse posteriormente como información de entrada para el sistema de recomendación.
-
-### 📊 Estructura general
-
-La base de datos estará formada inicialmente por cuatro tablas principales:
-
-- `usuarios`: almacena la información de cada usuario registrado.
-- `peliculas`: almacena las películas utilizadas por la aplicación.
-- `favoritos`: relaciona cada usuario con las películas que ha marcado como favoritas.
-- `watchlist`: relaciona cada usuario con las películas que quiere ver en el futuro.
-
-La relación entre las tablas sería:
+Por ejemplo:
 
 ```text
-                         ┌──────────────────────┐
-                         │       USUARIOS       │
-                         ├──────────────────────┤
-                         │ 🔑 id_usuario (PK)   │
-                         │    nombre            │
-                         │    email             │
-                         │    password_hash     │
-                         └──────────┬───────────┘
-                                    │
-                         1          │          1
-                      ┌─────────────┴─────────────┐
-                      │                           │
-                      │ N                         │ N
-             ┌────────▼─────────┐       ┌────────▼─────────┐
-             │    FAVORITOS     │       │    WATCHLIST     │
-             ├──────────────────┤       ├──────────────────┤
-             │ 🔗 id_usuario FK │       │ 🔗 id_usuario FK │
-             │ 🔗 id_pelicula FK│       │ 🔗 id_pelicula FK│
-             │    fecha         │       │    fecha         │
-             └────────┬─────────┘       └────────┬─────────┘
-                      │ N                         │ N
-                      │                           │
-                      └─────────────┬─────────────┘
-                                    │
-                                    │ 1
-                         ┌──────────▼───────────┐
-                         │      PELICULAS       │
-                         ├──────────────────────┤
-                         │ 🔑 id_pelicula (PK)  │
-                         │    titulo            │
-                         │    genero            │
-                         │    director          │
-                         │    popularidad       │
-                         │    valoracion        │
-                         │    ...               │
-                         └──────────────────────┘
+GET /movies/stored?limit=20&offset=0
 ```
 
-<<<<<<< HEAD
-🟠 Fase 4 — Aplicación web
+Este endpoint permite consultar el resultado de la ingesta y verificar qué películas están disponibles en la base de datos, sin realizar una nueva petición a TMDB.
 
-  - Crear la interfaz principal
+### 2.3. Justificación de la separación de los flujos
 
-  - Implementar búsqueda de películas
+Se ha decidido mantener TMDB como fuente de las consultas y búsquedas de la web, mientras que PostgreSQL se utiliza para almacenar usuarios, favoritos y un catálogo de películas destinado, entre otros usos, a la preparación del futuro modelo de recomendación.
 
-  - Permitir seleccionar películas favoritas
+De esta forma, la web puede consultar el catálogo de TMDB sin estar limitada a las páginas descargadas durante una ingesta. Al mismo tiempo, se dispone de un conjunto de datos persistente que puede utilizarse para el entrenamiento sin depender de una consulta externa cada vez que se necesiten los datos.
 
-  - Mostrar recomendaciones
+Esta decisión tiene dos limitaciones: la consulta en tiempo real depende de la disponibilidad de TMDB y el catálogo almacenado puede no coincidir con los resultados actuales de la API externa. Además, las películas deben existir en PostgreSQL para poder añadirse a favoritos.
 
-  - Mostrar información detallada de las películas
+## 3. Adquisición e ingesta de datos
 
- - Mejorar el diseño y la experiencia de usuario
+La ingesta es un proceso independiente de la visualización de películas. Su finalidad es obtener información desde una API externa, comprobar su validez y almacenarla de forma estructurada en PostgreSQL.
 
-🔵 Fase 5 — Inteligencia artificial
+### 3.1. Archivos que intervienen
 
-  - Investigar integración con Cohere
+| Archivo | Responsabilidad |
+|---|---|
+| `backend/tmdb/api.py` | Comunicación con TMDB y comprobación de la estructura de sus respuestas. |
+| `backend/tmdb/validation.py` | Validación y normalización de cada película. |
+| `backend/tmdb/ingestion.py` | Coordinación de la descarga, validación e inserción de películas. |
+| `backend/db/database.py` | Obtención de la conexión a PostgreSQL. |
+| `backend/db/schema.sql` | Definición de las tablas de la base de datos. |
+| `backend/routes.py` | Exposición del proceso mediante `POST /admin/ingest`. |
+| `backend/models.py` | Modelo `IngestSummary` para la respuesta de la ingesta. |
 
-  - Diseñar posibles funcionalidades
+### 3.2. Extracción
 
-  - Integrar Cohere API
+La fuente de datos es The Movie Database (TMDB). Para la ingesta se utiliza su endpoint de películas populares:
 
- - Añadir interacción mediante lenguaje natural
+```text
+GET https://api.themoviedb.org/3/movie/popular?page=1&language=es-ES
+```
 
-  - Evaluar la utilidad de la IA dentro del sistema
+La autenticación se realiza mediante un token Bearer almacenado en `TMDB_API_TOKEN`. La función `get_movies(page)` permite recuperar sucesivas páginas de resultados. La URL base se puede configurar mediante `TMDB_BASE_URL`.
 
-🟣 Fase 6 — Mejoras
+El cliente HTTP dispone de un tiempo de espera de 10 segundos por petición y de hasta tres reintentos adicionales ante un HTTP 429 de TMDB. Cuando está disponible, utiliza la cabecera `Retry-After` (con una espera máxima de 30 segundos); en su ausencia o si no se puede interpretar, utiliza una espera creciente. También controla errores de conexión, respuestas HTTP incorrectas y JSON inválido.
 
- - Optimizar el sistema de recomendación
+### 3.3. Validación y transformación
 
- - Mejorar el rendimiento
+Cada elemento de la lista `results` se procesa mediante `validate_movie(raw)`. La función devuelve una película normalizada y una lista vacía de errores si el registro es correcto; en caso contrario, devuelve `None` y los errores encontrados.
 
-  - Añadir tests
+| Campo | Regla de validación y transformación |
+|---|---|
+| `id` | Entero positivo entre 1 y 2 147 483 647, compatible con `INTEGER` de PostgreSQL. Se admiten cadenas convertibles a entero. |
+| `title` | Texto no vacío de hasta 255 caracteres después de eliminar espacios exteriores. |
+| `overview` | Texto; puede estar vacío. Se eliminan los espacios exteriores. |
+| `vote_average` | Número finito entre 0 y 10. |
+| `poster_path` | Texto o valor nulo. |
+| `release_date` | Fecha interpretable mediante `date.fromisoformat()`; si es nula o vacía, se transforma en `None`. |
+| `popularity` | Número finito no negativo. |
 
-  - Mejorar la interfaz
+Los registros que incumplen las reglas se descartan y se contabilizan como rechazados. El validador comprueba también que el registro sea un objeto. Si no es un diccionario, la ingesta registra el rechazo sin intentar acceder a su identificador y continúa con el siguiente elemento.
 
-  - Documentar el proyecto
+### 3.4. Carga en PostgreSQL
 
-  - Preparar el despliegue
+Las películas válidas se almacenan mediante una sentencia `INSERT` parametrizada. Se utiliza el identificador de TMDB como clave primaria de `movies`.
 
-📊 Posibles criterios de recomendación
+```sql
+INSERT INTO movies (
+    id, title, overview, vote_average,
+    poster_path, release_date, popularity
+)
+VALUES (%s, %s, %s, %s, %s, %s, %s)
+ON CONFLICT (id) DO NOTHING
+RETURNING id;
+```
 
-Dependiendo de los datos disponibles y del modelo finalmente seleccionado, las recomendaciones podrían tener en cuenta diferentes características:
+El uso de `ON CONFLICT (id) DO NOTHING` impide que una misma película se inserte varias veces. Así, la ingesta puede repetirse sin duplicar registros. En esta versión, las películas que ya existen se conservan sin actualizar sus atributos.
 
-                    ┌──────────────┐
-                    │   Película   │
-                    └──────┬───────┘
-                           │
-       ┌───────────┬───────┼───────────┬───────────┐
-       ▼           ▼       ▼           ▼           ▼
-    Géneros    Actores  Director   Keywords     Sinopsis
-       │           │       │           │           │
-       └───────────┴───────┴───────────┴───────────┘
-                           │
-                           ▼
-                  ┌─────────────────┐
-                  │ Sistema de      │
-                  │ recomendación   │
-                  └────────┬────────┘
-                           │
-                           ▼
-                 🎬 Películas similares
+La conexión se abre mediante `get_connection()` y se utiliza una transacción por página. Si una operación de base de datos falla, se revierte la transacción de esa página y se interrumpe el proceso; las páginas anteriores confirmadas permanecen almacenadas.
 
+### 3.5. Resumen de ejecución
 
-La importancia de cada característica dependerá de los resultados obtenidos durante la fase de experimentación.
+Al terminar, la función `ingest_movies()` devuelve cuatro contadores:
 
-🧪 Evaluación
+| Contador | Significado |
+|---|---|
+| `recibidas` | Número total de películas recibidas de TMDB. |
+| `insertadas` | Películas nuevas almacenadas en PostgreSQL. |
+| `duplicadas` | Películas que ya existían en la base de datos. |
+| `rechazadas` | Películas descartadas por no superar la validación. |
 
-Uno de los objetivos del proyecto será analizar la calidad de las recomendaciones obtenidas.
+Ejemplo ilustrativo de respuesta:
 
-Para ello se estudiarán diferentes métricas y métodos de evaluación adecuados al tipo de sistema implementado.
+```json
+{
+  "recibidas": 20,
+  "insertadas": 15,
+  "duplicadas": 3,
+  "rechazadas": 2
+}
+```
 
-También se podrán realizar pruebas utilizando diferentes combinaciones de características para analizar cómo afectan a las recomendaciones.
+Los valores dependen de la respuesta de TMDB y del contenido previo de la base de datos; no representan una ejecución real documentada.
 
-🔐 Seguridad
+```mermaid
+flowchart TD
+    A[Iniciar ingesta] --> B[Descargar página de TMDB]
+    B --> C{Respuesta con results válida}
+    C -->|No| X[Interrumpir ingesta e informar del fallo]
+    C -->|Sí| D[Validar siguiente registro]
+    D --> E{Registro válido}
+    E -->|No| F[Contabilizar rechazo]
+    E -->|Sí| G[INSERT con ON CONFLICT DO NOTHING]
+    G --> H{Película insertada}
+    H -->|Sí| I[Contabilizar inserción]
+    H -->|No| J[Contabilizar duplicado]
+    F --> K{Quedan registros de la página}
+    I --> K
+    J --> K
+    K -->|Sí| D
+    K -->|No| L[Confirmar transacción de página]
+    L --> M{Quedan páginas}
+    M -->|Sí| B
+    M -->|No| N[Devolver resumen de ingesta]
+```
 
-Las claves de las APIs se almacenarán mediante variables de entorno y no se incluirán directamente en el código fuente.
+El diagrama representa el flujo de ingesta implementado. Los registros inválidos se descartan sin interrumpir el procesamiento. Si la respuesta de TMDB no es válida o se produce un fallo de base de datos, la ingesta se interrumpe y el endpoint devuelve un error controlado.
 
-El archivo .env deberá estar incluido en .gitignore:
+### 3.6. Cómo ejecutar la ingesta
 
-.env
-.venv/
-__pycache__/
-*.pyc
+Una vez configurado el entorno, creada la base de datos y arrancado el servidor, se puede ejecutar desde Swagger:
 
-🤝 Contribución
+1. Acceder a `http://127.0.0.1:8000/docs`.
+2. Pulsar **Authorize** e introducir la clave de administrador (`ADMIN_API_KEY`).
+3. Seleccionar `POST /admin/ingest` y pulsar **Try it out**.
+4. Indicar el número de páginas (`pages`, entre 1 y 10).
+5. Pulsar **Execute** y comprobar el resumen.
 
-Para contribuir:
+También puede ejecutarse mediante una petición HTTP:
 
-1. Haz un clon del repositorio.
-   git clone [https://github.com/Proyectos-UE/Proyecto-infraestructura.git](https://github.com/Proyectos-UE/Proyecto-infraestructura.git)
+```bash
+curl -X POST "http://127.0.0.1:8000/admin/ingest?pages=5" -H "X-API-Key: TU_CLAVE_DE_ADMINISTRADOR"
+```
 
-2. Crea una nueva rama y cambiáte a esta de manera automática:
-   git switch -c rama_ejemplo
-   Cada vez que te quieras cambiar a una rama usar comando:
-   git switch nombre_rama
-   Para comprobar la rama, sale abajo a la izquiera o usar comando:
-   git branch
-   
-3. Comprueba que estas conectado correctamente:
-   git remote -v
-4. Comprueba que tienes el proyecto actualizado usando fetch:
-   - Si estas en la rama_ejemplo:
-     git switch main
-     git pull origin main
-     git switch rama_ejemplo
-     git merge main
-   - Si ya estas en la rama main (que no deberías):
-     git pull origin main
+En PowerShell, utilizar `curl.exe` si `curl` es un alias de otro comando.
 
+Como alternativa local, desde la raíz del proyecto:
 
-5. Realiza tus cambios.
-6. Añadir tus cambias usando:
-   git add nombre_del_archivo
-   o:
-   git add . (para cambiar todos los archivos)
+```bash
+python -c "from backend.tmdb.ingestion import ingest_movies; ingest_movies(pages=5)"
+```
 
-7. Haz commit de los cambios:
-   git commit -m "feat: añadir nueva funcionalidad"
+La ejecución directa es una operación de mantenimiento realizada desde la terminal; no pasa por la autenticación ni por los límites HTTP de FastAPI.
 
+Para comprobar los resultados, consultar `GET /movies/stored` o ejecutar en PostgreSQL:
 
-8. Sube la rama:
-   git push -u origin rama_ejemplo
+```sql
+SELECT COUNT(*) AS total_peliculas FROM movies;
 
+SELECT id, title, vote_average, release_date, popularity
+FROM movies
+ORDER BY popularity DESC NULLS LAST, id
+LIMIT 10;
+```
 
-9. Abre un Pull Request y resolver posibles conflictos.
+## 4. Base de datos
 
+### 4.1. Elección de PostgreSQL y Supabase
 
-📚 Tecnologías
+Se utiliza PostgreSQL como sistema gestor de bases de datos relacional porque las películas, los usuarios y sus favoritos tienen relaciones definidas que requieren integridad referencial y restricciones de unicidad.
 
-🐍 Python
+Supabase proporciona una instancia PostgreSQL gestionada y accesible de forma remota. Esto permite que los integrantes del equipo trabajen con una base de datos compartida sin depender de que el ordenador de otro miembro esté encendido.
 
-🌐 HTML
+La aplicación accede a PostgreSQL mediante Psycopg 3 y una cadena de conexión `DATABASE_URL` almacenada en el entorno. En `backend/db/database.py` se centraliza el acceso mediante `get_connection()`, que establece un tiempo de espera de conexión de 10 segundos y exige SSL (`sslmode="require"`). El navegador no se conecta directamente a PostgreSQL.
 
-🎨 CSS
+### 4.2. Modelo entidad-relación
 
-🤖 Machine Learning — Aprendizaje no supervisado
+La base de datos definida en `backend/db/schema.sql` está formada por tres tablas: `movies`, `users` y `favorites`.
 
-🎬 The Movie Database (TMDB) API
+```mermaid
+erDiagram
+    USERS ||--o{ FAVORITES : tiene
+    MOVIES ||--o{ FAVORITES : aparece_en
+    USERS {
+        integer id PK
+        varchar email UK
+        text password_hash
+        varchar role
+        timestamp created_at
+    }
+    MOVIES {
+        integer id PK
+        varchar title
+        text overview
+        decimal vote_average
+        text poster_path
+        date release_date
+        float popularity
+    }
+    FAVORITES {
+        integer user_id PK, FK
+        integer movie_id PK, FK
+        timestamp created_at
+    }
+```
 
-🤖 Cohere API — planificado
+`PK` identifica una clave primaria, `FK` una clave foránea y `UK` una restricción de unicidad.
 
-🧪 Testing — por definir
+### 4.3. Tabla `movies`
 
-👥 Equipo
+Contiene las películas obtenidas durante la ingesta. Su identificador coincide con el de TMDB, lo que facilita relacionar las películas consultadas en tiempo real con los datos almacenados.
 
-Proyecto desarrollado por:
+| Campo | Tipo PostgreSQL | Descripción |
+|---|---|---|
+| `id` | `INTEGER` | Clave primaria; identificador de TMDB. |
+| `title` | `VARCHAR(255)` | Título obligatorio. |
+| `overview` | `TEXT` | Sinopsis. |
+| `vote_average` | `DECIMAL(4,2)` | Valoración media. |
+| `poster_path` | `TEXT` | Ruta del póster en TMDB. |
+| `release_date` | `DATE` | Fecha de estreno. |
+| `popularity` | `FLOAT` | Indicador de popularidad de TMDB. |
+
+La validación de los rangos de puntuación y popularidad se realiza en el código de ingesta; el esquema SQL actual no incorpora restricciones `CHECK` para esos dos campos.
+
+### 4.4. Tabla `users`
+
+Contiene la información necesaria para registrar e identificar a los usuarios de la aplicación.
+
+| Campo | Tipo PostgreSQL | Descripción |
+|---|---|---|
+| `id` | `SERIAL` | Clave primaria autoincremental. |
+| `email` | `VARCHAR(255)` | Correo electrónico obligatorio y único. |
+| `password_hash` | `TEXT` | Hash de la contraseña, obligatorio. |
+| `role` | `VARCHAR(20)` | Rol obligatorio; `user` por defecto. Admite `user` o `admin`. |
+| `created_at` | `TIMESTAMP` | Fecha de creación, con valor predeterminado `CURRENT_TIMESTAMP`. |
+
+Aunque la tabla contempla un campo `role`, la autorización de los endpoints administrativos actualmente se realiza mediante `X-API-Key`, no mediante el rol almacenado.
+
+### 4.5. Tabla `favorites`
+
+Relaciona los usuarios con sus películas favoritas. Representa una relación muchos a muchos: un usuario puede marcar varias películas y una película puede ser favorita de varios usuarios.
+
+| Campo | Tipo PostgreSQL | Descripción |
+|---|---|---|
+| `user_id` | `INTEGER` | Clave foránea hacia `users.id`. |
+| `movie_id` | `INTEGER` | Clave foránea hacia `movies.id`. |
+| `created_at` | `TIMESTAMP` | Fecha en que se añade el favorito; por defecto, la fecha actual. |
+
+La clave primaria compuesta `(user_id, movie_id)` evita que un usuario añada dos veces la misma película. Las claves foráneas utilizan `ON DELETE CASCADE`, por lo que, si se elimina un usuario o una película, se eliminan sus registros relacionados en `favorites`.
+
+### 4.6. Flujo de registro y gestión de favoritos
+
+Al registrarse, el usuario introduce su correo y contraseña. El backend valida los datos, genera un hash mediante `pwdlib` y almacena el correo junto al hash. Durante el inicio de sesión, se verifica la contraseña y se guarda el identificador del usuario en la sesión.
+
+Cuando un usuario autenticado añade una película a favoritos:
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant F as FastAPI
+    participant D as PostgreSQL
+    U->>F: POST /users/me/favorites/{movie_id}
+    F->>F: Comprobar sesión y origen
+    F->>D: Consultar película por ID
+    alt Película no almacenada
+        D-->>F: No existe
+        F-->>U: HTTP 404
+    else Película almacenada
+        F->>D: INSERT del favorito sin duplicados
+        alt Favorito nuevo
+            D-->>F: Inserción correcta
+            F-->>U: HTTP 201
+        else Favorito existente
+            D-->>F: Sin inserción
+            F-->>U: HTTP 409
+        end
+    end
+```
+
+Para consultar favoritos se realiza un `JOIN` entre `favorites` y `movies`, filtrando por el identificador del usuario de la sesión. Al eliminar un favorito se utilizan conjuntamente `user_id` y `movie_id`, evitando que un usuario elimine los favoritos de otra persona.
+
+Actualmente, si una película se encuentra mediante TMDB pero no ha sido almacenada durante la ingesta, no se puede añadir a favoritos. La aplicación informa de esta situación y no crea referencias a películas inexistentes.
+
+### 4.7. Uso previsto de los datos para el modelo
+
+La tabla `movies` proporcionará un conjunto de datos persistente para el entrenamiento del sistema de recomendación. Según el algoritmo elegido, la tabla `favorites` también podrá aportar información sobre las preferencias de los usuarios.
+
+El flujo previsto es:
+
+```mermaid
+flowchart LR
+    DB[(PostgreSQL)] --> EX[Extracción de datos]
+    EX --> PRE[Preprocesamiento]
+    PRE --> TRAIN[Entrenamiento del modelo]
+    TRAIN --> MODEL[Modelo entrenado]
+    MODEL --> PRED[Predicción / recomendaciones]
+    PRED --> API[FastAPI]
+    API --> U[Usuario]
+```
+
+La extracción, el entrenamiento y la integración de las predicciones todavía están pendientes. La carpeta `backend/model/` está reservada para este desarrollo. El algoritmo y las variables definitivas se decidirán en función del modelo seleccionado. No se almacenan actualmente géneros, actores, directores ni palabras clave en el esquema SQL, por lo que sería necesario ampliar la ingesta si el modelo requiriese esos atributos.
+
+## 5. Estructura del proyecto
+
+```text
+Proyecto-infraestructura/
+├── backend/
+│   ├── db/
+│   │   ├── database.py            # Conexión PostgreSQL
+│   │   ├── conexion_supabase.py   # Comprobación de conexión
+│   │   ├── crear_tablas.py        # Inicialización del esquema SQL
+│   │   ├── schema.sql             # Tablas y restricciones
+│   │   ├── movies.py              # Consulta del catálogo almacenado
+│   │   ├── users.py               # Registro y autenticación
+│   │   ├── favorites.py           # Gestión de favoritos
+│   │   └── gestionar_db.ipynb     # Notebook de trabajo con la BD
+│   ├── tmdb/
+│   │   ├── api.py                 # Cliente de TMDB
+│   │   ├── validation.py          # Validación de películas
+│   │   └── ingestion.py           # Ingesta y almacenamiento
+│   ├── model/
+│   │   └── model.txt              # Modelo pendiente de desarrollo
+│   ├── main.py                    # Aplicación FastAPI
+│   ├── routes.py                  # Endpoints y rutas web
+│   ├── models.py                  # Modelos Pydantic
+│   ├── security.py                # Autorización y protección de peticiones
+│   ├── ratelimit.py               # Limitador de peticiones
+│   └── openapi_responses.py       # Documentación de errores HTTP
+├── frontend/
+│   └── templates/
+│       ├── home.html
+│       ├── search.html
+│       ├── login.html
+│       └── favorites.html
+├── test/
+│   ├── conftest.py
+│   ├── test_api.py
+│   ├── test_endpoints.py
+│   ├── test_ingestion.py
+│   ├── test_integracion_real.py
+│   ├── test_openapi.py
+│   └── test_ratelimit.py
+├── docs/
+│   └── Diagrama_AWS.png          # Propuesta de despliegue en AWS
+├── requirements.txt
+├── .gitignore
+└── README.md
+```
+
+Se muestran los principales archivos de ejecución y pruebas. También existen archivos auxiliares de trabajo en el repositorio.
+
+## 6. Instalación y ejecución local
+
+### 6.1. Requisitos
+
+- Python 3.10 o superior (recomendado 3.11).
+- Acceso a Internet para las consultas a TMDB y a Supabase.
+- Token de lectura de la API de TMDB.
+- Una base de datos PostgreSQL accesible mediante SSL y credenciales autorizadas.
+
+### 6.2. Instalar dependencias
+
+Desde la raíz del repositorio:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Se recomienda utilizar un entorno virtual o Conda para aislar las dependencias.
+
+### 6.3. Configurar el entorno
+
+Crear un archivo `.env` en la raíz del proyecto. Sustituir los valores de ejemplo por las credenciales autorizadas para el entorno de ejecución.
+
+```dotenv
+TMDB_API_TOKEN=TU_TOKEN_DE_LECTURA_TMDB
+TMDB_BASE_URL=https://api.themoviedb.org/3
+DATABASE_URL=postgresql://USUARIO:CONTRASENA@HOST:5432/postgres
+ADMIN_API_KEY=TU_CLAVE_DE_ADMINISTRADOR
+SESSION_SECRET_KEY=TU_CLAVE_SECRETA_DE_SESION
+SESSION_HTTPS_ONLY=false
+RATE_LIMIT_GENERAL=120
+RATE_LIMIT_AUTH=10
+RATE_LIMIT_INGEST=5
+```
+
+`DATABASE_URL` debe ser la cadena de conexión correspondiente a la instancia de PostgreSQL o al pooler de Supabase que utilicéis. Si la contraseña contiene caracteres reservados de URL, debe estar codificada correctamente en la cadena de conexión.
+
+Para generar un secreto de sesión aleatorio:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+| Variable | Función |
+|---|---|
+| `TMDB_API_TOKEN` | Token Bearer para acceder a TMDB. |
+| `TMDB_BASE_URL` | URL base de TMDB; la indicada es el valor predeterminado. |
+| `DATABASE_URL` | Cadena de conexión a PostgreSQL. |
+| `ADMIN_API_KEY` | Clave para proteger los endpoints de administración. |
+| `SESSION_SECRET_KEY` | Secreto para firmar las cookies de sesión. |
+| `SESSION_HTTPS_ONLY` | Debe ser `true` en despliegues HTTPS; `false` permite las pruebas locales por HTTP. |
+| `RATE_LIMIT_GENERAL` | Peticiones por IP y minuto (120 por defecto). |
+| `RATE_LIMIT_AUTH` | Peticiones de autenticación por IP cada 5 minutos (10 por defecto). |
+| `RATE_LIMIT_INGEST` | Peticiones de ingesta globales por hora (5 por defecto). |
+
+El archivo `.env` está excluido del repositorio mediante `.gitignore`. No se deben publicar credenciales reales en GitHub. Se deben utilizar secretos distintos de los ejemplos y facilitar al profesor las credenciales de evaluación por el canal privado de entrega indicado.
+
+### 6.4. Comprobar la conexión y crear las tablas
+
+```bash
+python -m backend.db.conexion_supabase
+python -m backend.db.crear_tablas
+```
+
+El primer comando ejecuta `SELECT 1` para comprobar la conexión. El segundo ejecuta `schema.sql` y crea las tablas si no existen. `CREATE TABLE IF NOT EXISTS` no elimina las tablas existentes, pero tampoco modifica su estructura si ya fueron creadas con otro esquema; en ese caso se debe comprobar su compatibilidad.
+
+### 6.5. Arrancar la aplicación
+
+```bash
+python -m uvicorn backend.main:app --reload
+```
+
+Direcciones disponibles:
+
+| Dirección | Contenido |
+|---|---|
+| http://127.0.0.1:8000/ | Aplicación web. |
+| http://127.0.0.1:8000/docs | Swagger UI. |
+| http://127.0.0.1:8000/redoc | Documentación ReDoc. |
+| http://127.0.0.1:8000/openapi.json | Especificación OpenAPI. |
+
+Después del arranque, ejecutar una ingesta siguiendo el apartado 3.6 para disponer de películas en PostgreSQL y probar la gestión de favoritos.
+
+## 7. Endpoints de la aplicación
+
+| Método | Endpoint | Funcionalidad | Acceso |
+|---|---|---|---|
+| GET | `/` | Página principal con películas populares de TMDB. | Público |
+| GET | `/health` | Comprueba que la API responde; no verifica la BD. | Público |
+| GET | `/movies` | Devuelve películas populares de TMDB en JSON. | Público |
+| GET | `/movies/stored` | Consulta paginada del catálogo PostgreSQL. | Público |
+| GET | `/movies/search?title=...` | Busca películas en TMDB y muestra los resultados en HTML. | Público |
+| GET | `/login` | Formulario de registro e inicio de sesión. | Público |
+| POST | `/login` | Registra o autentica usuarios según `action`. | Público |
+| GET | `/users/me/favorites` | Página de favoritos del usuario. | Sesión |
+| POST | `/users/me/favorites/{movie_id}` | Añade una película almacenada a favoritos. | Sesión |
+| DELETE | `/users/me/favorites/{movie_id}` | Elimina un favorito propio. | Sesión |
+| GET | `/admin/status` | Consulta el estado administrativo. | `X-API-Key` |
+| POST | `/admin/ingest?pages=...` | Ejecuta el proceso de ingesta. | `X-API-Key` |
+
+### Ejemplos de peticiones
+
+Consultar películas populares:
+
+```bash
+curl "http://127.0.0.1:8000/movies"
+```
+
+Consultar las películas almacenadas:
+
+```bash
+curl "http://127.0.0.1:8000/movies/stored?limit=5&offset=0"
+```
+
+Consultar el estado administrativo:
+
+```bash
+curl "http://127.0.0.1:8000/admin/status" -H "X-API-Key: TU_CLAVE_DE_ADMINISTRADOR"
+```
+
+El registro, el inicio de sesión y las operaciones de favoritos se pueden comprobar desde la interfaz web, que gestiona automáticamente la cookie de sesión.
+
+## 8. Seguridad y tratamiento de errores
+
+La aplicación utiliza sesiones firmadas mediante `SessionMiddleware`, cookies HttpOnly y SameSite=Lax. Las contraseñas se almacenan como hashes; la autenticación compara la contraseña introducida con el hash existente. Los endpoints administrativos requieren la cabecera `X-API-Key` y las operaciones de favoritos obtienen la identidad del usuario de su sesión, no de un identificador de usuario suministrado en la URL.
+
+Se utilizan consultas SQL parametrizadas. Las peticiones que modifican datos asociados a sesiones comprueban además la cabecera `Origin` cuando está presente. Este mecanismo complementa la configuración de cookies y no constituye una protección CSRF completa por sí solo.
+
+La aplicación aplica límites de peticiones en memoria para las rutas del router, la autenticación y la ingesta. Si se supera el límite, devuelve HTTP 429 con la cabecera `Retry-After`. Los contadores son locales al proceso del servidor y no se comparten entre varias instancias.
+
+Los principales códigos HTTP utilizados son:
+
+| Código | Situación |
+|---|---|
+| 200 | Petición correcta. |
+| 201 | Usuario o favorito creado correctamente. |
+| 204 | Favorito eliminado correctamente. |
+| 303 | Redirección tras iniciar sesión o al acceder a favoritos sin sesión. |
+| 400 | Formulario inválido. |
+| 401 | Credenciales incorrectas o ausencia de autenticación. |
+| 403 | Petición de modificación rechazada por su origen. |
+| 404 | Película o favorito inexistente. |
+| 409 | Usuario o favorito duplicado. |
+| 422 | Parámetros de petición inválidos. |
+| 429 | Límite de peticiones superado. |
+| 502 | Respuesta externa inválida durante la ingesta, según los errores capturados. |
+| 503 | Servicio externo o base de datos no disponible, según los errores capturados. |
+
+Las respuestas reutilizables para OpenAPI se definen en `backend/openapi_responses.py`. En las consultas a TMDB, una respuesta no válida se traduce en HTTP 503. Durante la ingesta, `TMDBResponseError` se traduce en HTTP 502, mientras que los errores de PostgreSQL o de configuración capturados se traducen en HTTP 503, sin devolver detalles internos al usuario. Los identificadores de favoritos deben ser enteros positivos; en la versión revisada queda por aplicarles también el límite superior de `INTEGER` de PostgreSQL. Asimismo, queda por completar la documentación de HTTP 429 en `GET /health` y `GET /login`, documentar el cuerpo del formulario de `POST /login` en OpenAPI y ajustar la comparación de la clave de administrador para entradas no ASCII.
+
+## 9. Pruebas
+
+Las pruebas automatizadas se encuentran en `test/`. Para ejecutarlas desde la raíz del proyecto:
+
+```bash
+python -m pytest -v
+```
+
+| Archivo | Casos que comprueba |
+|---|---|
+| `test_api.py` | Respuestas de la API, consultas de películas y errores. |
+| `test_endpoints.py` | Endpoints de ingesta, catálogo, usuarios y favoritos, incluyendo accesos y errores. |
+| `test_ingestion.py` | Inserción, detección de duplicados y rechazo de películas inválidas. |
+| `test_integracion_real.py` | Prueba HTTP real de la ingesta desde TMDB hasta PostgreSQL y de la consulta del catálogo almacenado. |
+| `test_openapi.py` | Disponibilidad de la documentación, rutas, modelos y códigos HTTP. |
+| `test_ratelimit.py` | Funcionamiento de los límites de peticiones. |
+
+Las pruebas habituales utilizan `TestClient`, credenciales ficticias y simulaciones (`monkeypatch`) de operaciones externas y de base de datos. Estas permiten comprobar el comportamiento de la aplicación de forma aislada y reproducible sin realizar ingestas sobre la base de datos compartida.
+
+### 9.1. Prueba de integración real
+
+Además de las pruebas con simulaciones, `test_integracion_real.py` comprueba la comunicación entre FastAPI, la API real de TMDB y PostgreSQL. La prueba inicia un servidor HTTP local, ejecuta una ingesta de una página, comprueba los contadores de la respuesta y verifica que las películas almacenadas se pueden consultar mediante `/movies/stored`.
+
+Para ejecutarla se necesitan dos variables de entorno: `TEST_DATABASE_URL`, que debe apuntar a una base PostgreSQL independiente y exclusiva de pruebas, y `TMDB_REAL_TOKEN`, un token de lectura válido de TMDB. No se debe utilizar la base compartida del proyecto. Si faltan estas variables, Pytest omite la prueba automáticamente.
+
+Ejemplo en PowerShell:
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql://USUARIO:CONTRASENA@HOST:5432/BASE_PRUEBAS"
+$env:TMDB_REAL_TOKEN = "TU_TOKEN_DE_LECTURA_TMDB"
+python -m pytest test/test_integracion_real.py -v
+```
+
+La prueba crea las tablas si no existen y puede insertar películas en la base de pruebas; no elimina tablas ni registros. Para ejecutar únicamente las pruebas habituales:
+
+```bash
+python -m pytest -v --ignore=test/test_integracion_real.py
+```
+
+Los resultados de la ejecución deben comprobarse en el entorno de evaluación. La existencia de la prueba de integración no implica que se haya ejecutado correctamente con servicios reales.
+
+## 10. Propuesta de despliegue en AWS
+
+Para desplegar Movie Recommender en AWS, proponemos utilizar Amazon EC2 para ejecutar la aplicación y Amazon RDS para almacenar los datos. Se trata de una propuesta teórica; actualmente la aplicación utiliza PostgreSQL alojado en Supabase y no se ha desplegado en AWS.
+
+![Diagrama de despliegue de Movie Recommender en AWS](docs/Diagrama_AWS.png)
+
+### 10.1. Servicios y funcionamiento
+
+- **Amazon EC2:** máquina virtual en la que ejecutaríamos el backend desarrollado con FastAPI y el frontend con Jinja2.
+- **Amazon RDS:** servicio que nos permitiría alojar PostgreSQL en AWS, sustituyendo Supabase y conservando el esquema de películas, usuarios y favoritos.
+- **Amazon VPC:** red dentro de AWS que permite conectar la aplicación con la base de datos.
+- **Security Groups:** reglas que utilizaríamos para controlar las conexiones al servidor y permitir el acceso a PostgreSQL únicamente desde la aplicación.
+
+El usuario accedería a la aplicación desde su navegador mediante HTTPS. FastAPI se comunicaría con PostgreSQL a través del puerto 5432 y seguiría realizando peticiones HTTPS a la API externa de TMDB para las consultas de películas y la ingesta de datos.
+
+Hemos elegido estos servicios porque permiten trasladar el proyecto a AWS manteniendo su estructura y reutilizando la mayor parte del código actual.
+
+### 10.2. Pasos para realizar el despliegue
+
+1. Crear una instancia Linux en Amazon EC2 y una base de datos PostgreSQL en Amazon RDS dentro de la misma VPC.
+2. Configurar los permisos de red: permitir HTTPS hacia EC2, limitar el acceso de administración (SSH) a las direcciones autorizadas y permitir el puerto 5432 de RDS únicamente desde EC2. La base de datos no sería accesible públicamente.
+3. Descargar el proyecto desde GitHub en EC2 e instalar las dependencias con `python -m pip install -r requirements.txt`.
+4. Crear el archivo `.env` con las credenciales de TMDB, la nueva `DATABASE_URL` de RDS y los secretos de administración y sesión. Configurar `SESSION_HTTPS_ONLY=true` para el acceso mediante HTTPS.
+5. Crear las tablas mediante `python -m backend.db.crear_tablas`. Si fuera necesario conservar los usuarios, favoritos y películas actuales, migraríamos los datos desde Supabase a RDS de forma segura.
+6. Ejecutar FastAPI con Uvicorn y configurar un servidor web que gestione HTTPS con un certificado válido y redirija las peticiones a la aplicación. Mantener el proceso de la aplicación en ejecución en EC2.
+7. Realizar la ingesta inicial si fuera necesaria y comprobar las consultas a TMDB, el registro, el inicio de sesión y la gestión de favoritos. Revisar también el funcionamiento de los endpoints y las pruebas.
+
+## 11. Estado actual, limitaciones y roadmap
+
+- La web consulta películas directamente a TMDB; el catálogo de PostgreSQL se consulta mediante `/movies/stored`.
+- La ingesta incorpora validación y control de duplicados. No actualiza películas previamente almacenadas.
+- Los favoritos solo pueden asociarse a películas ya presentes en PostgreSQL.
+- La disponibilidad del catálogo en tiempo real depende de TMDB y la de usuarios, favoritos y catálogo almacenado depende de PostgreSQL.
+- El entrenamiento del modelo y la devolución de recomendaciones aún no están implementados en esta versión.
+
+### 11.1. Mejoras futuras
+
+Nuestra prioridad sería desarrollar, entrenar e integrar un modelo de Machine Learning para generar recomendaciones. Para ello, utilizaríamos el catálogo almacenado y valoraríamos qué información adicional necesitamos incorporar a la ingesta según el algoritmo elegido.
+
+Después, podríamos automatizar la ingesta y la actualización de películas existentes, ampliar las opciones de búsqueda, permitir guardar películas que todavía no estén almacenadas y mejorar la interfaz web. También planteamos ampliar las pruebas, optimizar el rendimiento y la seguridad, y realizar el despliegue real en AWS descrito en el apartado anterior.
+
+La documentación de desarrollo y del uso de IA por parte de cada integrante se documentará en la memoria del proyecto, que se prepara por separado. El modelo de recomendación y el despliegue real en AWS forman parte del trabajo futuro.
+
+## 12. Equipo
 
 - Andrea Belaunzaran
-
 - Ashley Harris
+- Anastasia Lagüera
+- Iñigo Erce
 
-- Anastasia Lagüera 
-
-- Iñigo Erce 
-
-🎬 Estado del proyecto:
-
-🚧 En desarrollo
-
-El sistema de recomendación, la arquitectura definitiva y la integración con inteligencia artificial se encuentran todavía en fase de investigación y desarrollo.
-
-<p align="center"> 🎬 <strong>Movie Recommendation System</strong> <br> <sub>Encuentra tu próxima película favorita.</sub> </p>
-
-
-# API REST de Películas (FastAPI + Uvicorn) - Entregable 1
-
-## Instrucciones de Ejecución Local
-
-1. Instalar las dependencias necesarias:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-2. Configurar las variables de entorno:
-   Copiar `.env.example` a `.env` y definir la clave secreta:
-   ```bash
-   SECRET_API_KEY=mi_token_secreto_123
-   ```
-
-3. Ejecutar el servidor Uvicorn:
-   ```bash
-   python app/app.py
-   ```
-   O alternativamente desde el módulo app:
-   ```bash
-   uvicorn app.app:app --reload
-   ```
-
-4. Acceder a la documentación OpenAPI interactiva (Swagger UI) en:
-   `http://127.0.0.1:8000/docs`
-
-`PK` representa una **Primary Key (clave primaria)** y `FK` una **Foreign Key (clave foránea)**.
-
----
-
-### 👤 Tabla `usuarios`
-
-Esta tabla identifica a cada usuario registrado en la aplicación.
-
-| Campo | Descripción |
-|---|---|
-| `id_usuario` | Identificador único del usuario |
-| `nombre` | Nombre del usuario |
-| `email` | Email utilizado para iniciar sesión |
-| `password_hash` | Hash de la contraseña |
-
-La contraseña no se almacenará directamente. Se almacenará únicamente su hash como medida de seguridad.
-
----
-
-### 🎬 Tabla `peliculas`
-
-Contendrá la información necesaria de las películas utilizadas por la aplicación.
-
-| Campo | Descripción |
-|---|---|
-| `id_pelicula` | Identificador único de la película |
-| `titulo` | Título |
-| `genero` | Género o géneros |
-| `director` | Director |
-| `popularidad` | Popularidad |
-| `valoracion` | Valoración |
-| `...` | Otras variables necesarias para el recomendador |
-
-La información cinematográfica se obtendrá principalmente mediante la API de TMDB.
-
-El identificador proporcionado por TMDB puede utilizarse para identificar las películas y relacionarlas con las interacciones almacenadas en nuestra base de datos.
-
----
-
-### ❤️ Tabla `favoritos`
-
-Esta tabla permite registrar qué películas le han gustado a cada usuario.
-
-| id_usuario | id_pelicula | fecha |
-|---:|---:|---|
-| 1 | 101 | 2026-10-05 |
-| 1 | 103 | 2026-10-05 |
-| 2 | 101 | 2026-10-06 |
-
-Por ejemplo:
-
-```text
-Usuario 1 ─────❤️─────> Película 101
-          └────❤️─────> Película 103
-
-Usuario 2 ─────❤️─────> Película 101
-```
-
-Esto representa una relación **muchos a muchos (N:M)**:
-
-- Un usuario puede tener muchas películas favoritas.
-- Una película puede ser favorita de muchos usuarios.
-
-La tabla `favoritos` actúa como tabla intermedia entre `usuarios` y `peliculas`.
-
----
-
-### 🔖 Tabla `watchlist`
-
-Funcionará de manera similar a `favoritos`, pero almacenará las películas que el usuario está interesado en ver en el futuro.
-
-| id_usuario | id_pelicula | fecha |
-|---:|---:|---|
-| 1 | 105 | 2026-10-05 |
-| 1 | 108 | 2026-10-06 |
-| 2 | 103 | 2026-10-06 |
-
-La `watchlist` representa **interés**, mientras que `favoritos` representa una señal más directa de que una película le gusta al usuario.
-
-Por este motivo, ambas variables podrán tener un tratamiento diferente dentro del sistema de recomendación.
-
----
-
-## 🔄 Flujo de los datos
-
-Cuando un usuario interactúa con una película, nuestra API será responsable de almacenar esa interacción en la base de datos.
-
-Por ejemplo:
-
-```text
-┌──────────────┐
-│   USUARIO    │
-└──────┬───────┘
-       │
-       │ Pulsa ❤️ en una película
-       ▼
-┌──────────────────┐
-│     FastAPI      │
-│   Nuestra API    │
-└────────┬─────────┘
-         │
-         │ Identifica al usuario
-         │ y la película
-         ▼
-┌──────────────────┐
-│     FAVORITOS    │
-├──────────────────┤
-│ id_usuario = 1   │
-│ id_pelicula = 101│
-└────────┬─────────┘
-         │
-         ▼
-┌──────────────────┐
-│  BASE DE DATOS   │
-└──────────────────┘
-```
-
-De esta forma, las interacciones quedan asociadas al usuario que las ha realizado.
-
----
-
-## 🤖 Uso de la base de datos para el recomendador
-
-La información almacenada podrá utilizarse posteriormente para construir las variables necesarias para el modelo de recomendación.
-
-```text
-              BASE DE DATOS
-                    │
-          ┌─────────┴─────────┐
-          ▼                   ▼
-     ❤️ Favoritos        🔖 Watchlist
-          │                   │
-          └─────────┬─────────┘
-                    ▼
-            Datos del usuario
-                    │
-                    ▼
-             Preprocesamiento
-                    │
-                    ▼
-          Modelo de recomendación
-                    │
-                    ▼
-        🎬 Películas recomendadas
-```
-
-Por ejemplo, a partir de los favoritos de un usuario se podrán analizar características como:
-
-```text
-Usuario 1
-   │
-   ├──❤️ Interstellar
-   ├──❤️ Inception
-   └──❤️ The Martian
-            │
-            ▼
-    Características comunes
-            │
-     ┌──────┼────────┐
-     ▼      ▼        ▼
-   Género Director Keywords ...
-            │
-            ▼
-      RECOMENDADOR
-            │
-            ▼
-   Nuevas películas similares
-```
-
-Esto permitirá que el modelo utilice el comportamiento real de cada usuario para generar recomendaciones más personalizadas.
-
-## 🔐 Acceso a los datos
-
-Los usuarios no accederán directamente a la base de datos.
-
-El flujo será:
-
-```text
-Usuario
-   │
-   │ Autenticación
-   ▼
-FastAPI
-   │
-   │ Conexión autorizada
-   ▼
-Base de datos
-```
-
-FastAPI será responsable de comprobar la identidad del usuario y determinar qué operaciones puede realizar.
-
-Por ejemplo, un usuario autenticado podrá consultar y modificar sus propios favoritos, pero no los favoritos de otro usuario.
-
-La aplicación utilizará sus propias credenciales para conectarse a la base de datos. Estas credenciales se almacenarán mediante variables de entorno y no directamente en el código fuente.
+Repositorio: https://github.com/Proyectos-UE/Proyecto-infraestructura

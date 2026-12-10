@@ -1,16 +1,14 @@
 import re
-
 import psycopg
 from fastapi import APIRouter, Request, HTTPException, Depends, Query, Path
 from fastapi.responses import Response, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
-
+from backend.db.movies import get_stored_movies
 from backend import openapi_responses as docs
 from backend.db.favorites import get_favorites, add_favorite, delete_favorite
-from backend.db.movies import get_stored_movies
 from backend.db.users import register_user, authenticate_user
-from backend.models import Movie, IngestSummary, Message
+from backend.models import Movie, StoredMovie, IngestSummary, Message
 from backend.security import (
     require_admin_key,
     require_same_origin,
@@ -19,7 +17,8 @@ from backend.security import (
     limit_ingest,
 )
 from backend.tmdb.api import get_movies, search_movies
-from backend.tmdb.ingestion import ingest_movies
+from backend.tmdb.ingestion import (ingest_movies, TMDBResponseError)
+from pydantic import ValidationError
 
 # El límite general se aplica a todas las rutas de este router.
 rutas = APIRouter(dependencies=[Depends(limit_general)])
@@ -34,6 +33,35 @@ MAX_PASSWORD = 128
 def movie_service_error():
     raise HTTPException(status_code=503, detail="Movie service is currently unavailable")
 
+def valid_movies(data):
+
+    if not isinstance(data, dict):
+        movie_service_error()
+
+    results = data.get("results")
+
+    if not isinstance(results, list):
+        movie_service_error()
+
+    valid = []
+
+    for raw in results:
+        try:
+            Movie.model_validate(raw)
+            valid.append(raw)
+
+        except ValidationError:
+            continue
+
+    return valid
+
+def tmdb_call(func, *args):
+
+    try:
+        return valid_movies(func(*args))
+
+    except RuntimeError:
+        movie_service_error()
 
 def db_call(func, *args):
     """Ejecuta una operación de base de datos. Si PostgreSQL falla, devuelve 503 sin detalles internos."""
@@ -54,7 +82,7 @@ def current_user_id(request: Request) -> int:
     return user_id
 
 
-@rutas.get("/health", tags=["System"], description="Comprueba que nuestra API funciona")
+@rutas.get("/health", tags=["System"], description="Comprueba que nuestra API funciona", responses={**docs.RATE_LIMIT})
 def health():
     """ Comprueba que nuestra API funciona"""
     return {"status": "ok"}
@@ -92,12 +120,18 @@ async def admin_ingest(
 ):
     try:
         return await run_in_threadpool(ingest_movies, pages)
+
+    except TMDBResponseError:
+        raise HTTPException(
+            status_code=502,
+            detail="TMDB returned an invalid response"
+        )
+
     except (psycopg.Error, RuntimeError):
-        # PostgreSQL caído o configuración ausente (DATABASE_URL, TMDB_API_TOKEN).
-        raise HTTPException(status_code=503, detail="Ingestion service is currently unavailable")
-    except (TypeError, KeyError):
-        # get_movies() devuelve None si TMDB falla, o una respuesta sin "results".
-        raise HTTPException(status_code=502, detail="TMDB returned an invalid response")
+        raise HTTPException(
+            status_code=503,
+            detail="Ingestion service is currently unavailable"
+        )
 
 
 @rutas.get(
@@ -109,34 +143,38 @@ def home(request: Request):
     """
     Home con get movies y search movies
     """
-    movies = get_movies()
-    if movies is None:
-        movie_service_error()
+    movies = tmdb_call(get_movies)
 
     return templates.TemplateResponse(
         request=request,
         name="home.html",
-        context={"movies": movies["results"]}
+        context={"movies": movies}
     )
 
 
 @rutas.get(
     "/movies",
     tags=["Movies"],
-    description="Devuelve las películas guardadas en PostgreSQL (cargadas con POST /admin/ingest), "
-                "de más a menos populares.",
+    description="Consulta las películas populares de TMDB",
     response_model=list[Movie],
     responses={**docs.UNAVAILABLE, **docs.RATE_LIMIT},
 )
-def movies(
-    limit: int = Query(default=20, ge=1, le=100, description="Máximo de películas a devolver"),
-    offset: int = Query(default=0, ge=0, description="Películas a saltar (paginación)"),
-):
-    """
-    Lista de películas almacenadas en la base de datos
-    """
-    return db_call(get_stored_movies, limit, offset)
+def movies():
+   return tmdb_call(get_movies)
 
+
+@rutas.get(
+    "/movies/stored",
+    tags=["Movies"],
+    description="Devuelve las películas almacenadas en PostgreSQL",
+    response_model=list[StoredMovie],
+    responses={**docs.UNAVAILABLE, **docs.RATE_LIMIT},
+)
+def stored_movies(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    return db_call(get_stored_movies, limit, offset)
 
 @rutas.get(
     "/movies/search",
@@ -150,16 +188,13 @@ def search(request: Request, title: str = Query(min_length=1, max_length=50)):
     if not title:
         raise HTTPException(status_code=422, detail="The title cannot be empty")
 
-    result_search = search_movies(title)
-
-    if result_search is None:
-        movie_service_error()
+    result_search = tmdb_call(search_movies, title)
 
     return templates.TemplateResponse(
         request=request,
         name="search.html",
         context={
-            "movies": result_search["results"],
+            "movies": result_search,
             "title": title
         }
     )
@@ -177,13 +212,15 @@ def render_login(request: Request, email, mensaje, status_code=200):
 @rutas.get(
     "/login",
     tags=["Users"],
-    response_class=HTMLResponse
+    response_class=HTMLResponse,
+    responses={**docs.RATE_LIMIT}
 )
 @rutas.post(
     "/login",
     tags=["Users"],
     response_class=HTMLResponse,
     responses={
+        201: {"description": "User registered successfully"},
         303: {"description": "Successful login. Redirect to home."},
         400: {"description": "Invalid form data (email, password or action)."},
         401: {"description": "Wrong email or password."},
@@ -254,7 +291,7 @@ async def manage_users(request: Request):
     "/users/me/favorites",
     tags=["Favorites"],
     response_class=HTMLResponse,
-    responses={303: {"description": "Not logged in. Redirect to /login."}, **docs.UNAVAILABLE},
+    responses={303: {"description": "Not logged in. Redirect to /login."}, **docs.UNAVAILABLE, **docs.RATE_LIMIT},
 )
 def favorites(request: Request):
 
@@ -282,7 +319,7 @@ def favorites(request: Request):
     status_code=201,
     response_model=Message,
     dependencies=[Depends(require_same_origin)],
-    responses={**docs.UNAUTHORIZED, **docs.FORBIDDEN, **docs.NOT_FOUND, **docs.CONFLICT, **docs.UNAVAILABLE},
+    responses={**docs.UNAUTHORIZED, **docs.FORBIDDEN, **docs.NOT_FOUND, **docs.CONFLICT, **docs.UNAVAILABLE, **docs.RATE_LIMIT},
 )
 def create_favorite(
     request: Request,
@@ -316,7 +353,7 @@ def create_favorite(
     tags=["Favorites"],
     status_code=204,
     dependencies=[Depends(require_same_origin)],
-    responses={**docs.UNAUTHORIZED, **docs.FORBIDDEN, **docs.NOT_FOUND, **docs.UNAVAILABLE},
+    responses={**docs.UNAUTHORIZED, **docs.FORBIDDEN, **docs.NOT_FOUND, **docs.UNAVAILABLE, **docs.RATE_LIMIT},
 )
 def remove_favorite(request: Request, movie_id: int = Path(gt=0)):
     """

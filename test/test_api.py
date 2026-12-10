@@ -4,8 +4,29 @@ def test_health(client):
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
-
 def test_movies(client, monkeypatch):
+    monkeypatch.setattr(
+        "backend.routes.get_movies",
+        lambda: {
+            "results": [
+                {
+                    "id": 1,
+                    "title": "Test Movie",
+                    "overview": "Test description",
+                    "vote_average": 8.5,
+                    "poster_path": None,
+                }
+            ]
+        },
+    )
+
+    response = client.get("/movies")
+
+    assert response.status_code == 200
+    assert isinstance(response.json(), list)
+    assert response.json()[0]["title"] == "Test Movie"
+
+def test_stored_movies(client, monkeypatch):
     # /movies lee las películas guardadas en PostgreSQL (simulado aquí).
     calls = []
 
@@ -25,7 +46,7 @@ def test_movies(client, monkeypatch):
 
     monkeypatch.setattr("backend.routes.get_stored_movies", fake_stored_movies)
 
-    response = client.get("/movies")
+    response = client.get("/movies/stored")
 
     assert response.status_code == 200
     assert isinstance(response.json(), list)
@@ -50,15 +71,32 @@ def test_search_without_title(client):
 
     assert response.status_code == 422
 
+def test_movies_tmdb_unavailable(client, monkeypatch):
+    monkeypatch.setattr(
+        "backend.routes.get_movies",
+        lambda: None
+    )
 
+    response = client.get("/movies")
+
+    assert response.status_code == 503
 def test_movie_service_unavailable(client, monkeypatch):
-    # TMDB caído: la página principal (que sigue consultando TMDB) responde 503.
-    monkeypatch.setattr("backend.routes.get_movies", lambda: None)
+    monkeypatch.setattr(
+        "backend.routes.get_movies",
+        lambda: None
+    )
+    response = client.get("/movies")
+    assert response.status_code == 503
+
+def test_home_service_unavailable(client, monkeypatch):
+    monkeypatch.setattr(
+        "backend.routes.get_movies",
+        lambda: None
+    )
 
     response = client.get("/")
 
     assert response.status_code == 503
-
 
 def test_add_favorite_unauthorized(client):
     response = client.post("/users/me/favorites/1")
@@ -133,3 +171,33 @@ def test_delete_favorite(client, monkeypatch):
     assert response.status_code == 204
     assert response.content == b""
     assert calls == [(1, 1)]
+
+def test_movies_rechaza_registros_invalidos(
+    client,
+    monkeypatch
+):
+
+    monkeypatch.setattr(
+        "backend.routes.get_movies",
+        lambda: {
+            "results": [
+                {
+                    "id": 1,
+                    "title": "Valid Movie",
+                    "overview": "Description",
+                    "vote_average": 8.5,
+                    "poster_path": None
+                },
+                {
+                    "id": "abc",
+                    "title": "Invalid Movie"
+                }
+            ]
+        }
+    )
+
+    response = client.get("/movies")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["id"] == 1

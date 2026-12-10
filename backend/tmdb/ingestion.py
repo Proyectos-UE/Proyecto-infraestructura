@@ -2,6 +2,8 @@ from backend.tmdb.api import get_movies
 from backend.tmdb.validation import validate_movie
 from backend.db.database import get_connection
 
+class TMDBResponseError(Exception):
+    pass
 
 def ingest_movies(pages=1):
     """
@@ -14,6 +16,17 @@ def ingest_movies(pages=1):
 
     for page in range(1, pages + 1):
         datos = get_movies(page=page)
+
+        if not isinstance(datos, dict):
+            raise TMDBResponseError(
+                f"No se ha podido obtener la página {page} de TMDB"
+            )
+
+        if not isinstance(datos.get("results"), list):
+            raise TMDBResponseError(
+                f"Respuesta inválida en la página {page}"
+            )
+
         peliculas = datos["results"]
 
         try:
@@ -27,10 +40,8 @@ def ingest_movies(pages=1):
 
                         if errores:
                             rechazadas += 1
-                            print(
-                                f"Película rechazada "
-                                f"(ID: {raw.get('id')}): {errores}"
-                            )
+                            movie_id = raw.get("id") if isinstance(raw, dict) else None
+                            print(f"Película rechazada (ID: {movie_id}): {errores}")
                             continue
 
                         cursor.execute(
@@ -67,7 +78,10 @@ def ingest_movies(pages=1):
                             duplicadas += 1
 
         except Exception as error:
-            print(f"Error procesando la página {page}: {error}")
+            print(
+                f"Error procesando la página {page}: "
+                f"{type(error).__name__}"
+            )
             raise
 
         print(f"Página {page} procesada correctamente.")
