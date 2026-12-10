@@ -1,16 +1,14 @@
 import re
-
 import psycopg
 from fastapi import APIRouter, Request, HTTPException, Depends, Query, Path
 from fastapi.responses import Response, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
-
+from backend.db.movies import get_stored_movies
 from backend import openapi_responses as docs
 from backend.db.favorites import get_favorites, add_favorite, delete_favorite
-from backend.db.movies import get_stored_movies
 from backend.db.users import register_user, authenticate_user
-from backend.models import Movie, IngestSummary, Message
+from backend.models import Movie, StoredMovie, IngestSummary, Message
 from backend.security import (
     require_admin_key,
     require_same_origin,
@@ -123,20 +121,31 @@ def home(request: Request):
 @rutas.get(
     "/movies",
     tags=["Movies"],
-    description="Devuelve las películas guardadas en PostgreSQL (cargadas con POST /admin/ingest), "
-                "de más a menos populares.",
+    description="Consulta las películas populares de TMDB",
     response_model=list[Movie],
     responses={**docs.UNAVAILABLE, **docs.RATE_LIMIT},
 )
-def movies(
-    limit: int = Query(default=20, ge=1, le=100, description="Máximo de películas a devolver"),
-    offset: int = Query(default=0, ge=0, description="Películas a saltar (paginación)"),
-):
-    """
-    Lista de películas almacenadas en la base de datos
-    """
-    return db_call(get_stored_movies, limit, offset)
+def movies():
+    movies = get_movies()
 
+    if movies is None:
+        movie_service_error()
+
+    return movies["results"]
+
+
+@rutas.get(
+    "/movies/stored",
+    tags=["Movies"],
+    description="Devuelve las películas almacenadas en PostgreSQL",
+    response_model=list[StoredMovie],
+    responses={**docs.UNAVAILABLE, **docs.RATE_LIMIT},
+)
+def stored_movies(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+):
+    return db_call(get_stored_movies, limit, offset)
 
 @rutas.get(
     "/movies/search",
