@@ -102,10 +102,37 @@ def test_ingest_movie_duplicada(monkeypatch, pelicula_valida):
     assert resultado["duplicadas"] == 1
     assert resultado["rechazadas"] == 0
 
+@pytest.mark.parametrize(
+    "caso",
+    [
+        "titulo_vacio",
+        "id_no_numerico",
+        "id_demasiado_grande",
+        "popularidad_infinita",
+        "registro_invalido"
+    ])
 
-def test_ingest_movie_rechazada(monkeypatch, pelicula_valida):
+def test_ingest_movie_rechazada(
+    monkeypatch,
+    pelicula_valida,
+    caso):
+
     pelicula_invalida = pelicula_valida.copy()
-    pelicula_invalida["title"] = ""
+
+    if caso == "titulo_vacio":
+        pelicula_invalida["title"] = ""
+
+    elif caso == "id_no_numerico":
+        pelicula_invalida["id"] = "abc"
+
+    elif caso == "id_demasiado_grande":
+        pelicula_invalida["id"] = 2 ** 40
+
+    elif caso == "popularidad_infinita":
+        pelicula_invalida["popularity"] = float("inf")
+
+    elif caso == "registro_invalido":
+        pelicula_invalida = None
 
     monkeypatch.setattr(
         "backend.tmdb.ingestion.get_movies",

@@ -59,7 +59,6 @@ def hacer_request(url, params=None):
     except requests.RequestException as exc:
         print(f"Error de conexión: {exc}")
         return None
-
         
 def get_movies(page=1):
     """
