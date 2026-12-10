@@ -82,7 +82,7 @@ def current_user_id(request: Request) -> int:
     return user_id
 
 
-@rutas.get("/health", tags=["System"], description="Comprueba que nuestra API funciona")
+@rutas.get("/health", tags=["System"], description="Comprueba que nuestra API funciona", responses={**docs.RATE_LIMIT})
 def health():
     """ Comprueba que nuestra API funciona"""
     return {"status": "ok"}
@@ -212,7 +212,8 @@ def render_login(request: Request, email, mensaje, status_code=200):
 @rutas.get(
     "/login",
     tags=["Users"],
-    response_class=HTMLResponse
+    response_class=HTMLResponse,
+    responses={**docs.RATE_LIMIT}
 )
 @rutas.post(
     "/login",
